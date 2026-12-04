@@ -16,7 +16,9 @@
 
 namespace lab4 {
 
-/// A directed graph whose vertex values can be changed independently of its arcs.
+/// DirectedGraph хранит значения вершин и ориентированные дуги в матрице смежности.
+/// Направление дуги задают строка источника и столбец назначения.
+/// ID вершины сохраняется при перестройке матрицы, ревизия защищает удаление по итератору.
 template <std::copy_constructible T> class DirectedGraph {
   public:
     using value_type = T;
@@ -33,6 +35,8 @@ template <std::copy_constructible T> class DirectedGraph {
     using Matrix = std::vector<unsigned char>;
     enum class Walk { vertices, edges, incident, adjacent };
 
+    // Kind выбирает обход, IsConst определяет тип ссылки на значение вершины.
+    // Позиция указывает в список вершин или в матрицу, pivot задаёт опорную вершину.
     template <Walk Kind, bool IsConst> class Iterator {
         friend class DirectedGraph;
         template <Walk, bool> friend class Iterator;
@@ -51,6 +55,7 @@ template <std::copy_constructible T> class DirectedGraph {
         using iterator_category =
             std::conditional_t<yieldsEdge, std::input_iterator_tag, iterator_concept>;
 
+        // Создаёт итератор, пока не связанный с графом.
         Iterator() = default;
 
         template <bool OtherConst>
@@ -61,6 +66,7 @@ template <std::copy_constructible T> class DirectedGraph {
             : graph_(other.graph_), slot_(other.slot_), pivot_(other.pivot_),
               revision_(other.revision_) {}
 
+        // Возвращает пару ID для дуги или ссылку на значение вершины.
         reference operator*() const noexcept {
             if constexpr (yieldsEdge) {
                 const auto [source, target] = endpoints();
@@ -70,18 +76,21 @@ template <std::copy_constructible T> class DirectedGraph {
             }
         }
 
+        // Переходит вперёд до следующей подходящей позиции.
         Iterator& operator++() noexcept {
             ++slot_;
             seekForward();
             return *this;
         }
 
+        // Перед продвижением сохраняет прежнюю позицию для результата выражения.
         Iterator operator++(int) noexcept {
             const auto previous = *this;
             ++*this;
             return previous;
         }
 
+        // Идёт назад, пропуская позиции, которые не относятся к выбранному обходу.
         Iterator& operator--() noexcept {
             do {
                 --slot_;
@@ -89,20 +98,24 @@ template <std::copy_constructible T> class DirectedGraph {
             return *this;
         }
 
+        // Перед шагом назад сохраняет прежнюю позицию.
         Iterator operator--(int) noexcept {
             const auto previous = *this;
             --*this;
             return previous;
         }
 
+        // Сравнивает граф, позицию, опорную вершину и ревизию.
         bool operator==(const Iterator&) const = default;
 
       private:
+        // Запоминает ревизию и сразу находит первую допустимую позицию.
         Iterator(Graph& graph, size_type slot, size_type pivot) noexcept
             : graph_(&graph), slot_(slot), pivot_(pivot), revision_(graph.revision_) {
             seekForward();
         }
 
+        // Преобразует позицию обхода в индексы источника и назначения.
         std::pair<size_type, size_type> endpoints() const noexcept {
             const auto count = graph_->vertexCount();
             if constexpr (Kind == Walk::edges) {
@@ -116,6 +129,7 @@ template <std::copy_constructible T> class DirectedGraph {
             }
         }
 
+        // Выбирает все вершины, существующие дуги или исходящих соседей по виду обхода.
         bool selected() const noexcept {
             if constexpr (Kind == Walk::vertices) {
                 return true;
@@ -127,6 +141,7 @@ template <std::copy_constructible T> class DirectedGraph {
             }
         }
 
+        // Пропускает неподходящие позиции до первой выбранной или границы диапазона.
         void seekForward() noexcept {
             const auto limit = graph_->template walkLimit<Kind>();
             while (slot_ < limit && !selected()) {
@@ -150,9 +165,12 @@ template <std::copy_constructible T> class DirectedGraph {
     using adjacent_iterator = Iterator<Walk::adjacent, false>;
     using const_adjacent_iterator = Iterator<Walk::adjacent, true>;
 
+    // Создаёт пустой граф, в котором первый выданный ID равен единице.
     DirectedGraph() = default;
+    // Копирует вершины и матрицу в независимый граф.
     DirectedGraph(const DirectedGraph&) = default;
 
+    // Готовит копию графа перед подменой данных и инвалидирует прежние итераторы.
     DirectedGraph& operator=(const DirectedGraph& other) {
         if (this != &other) {
             DirectedGraph replacement(other);
@@ -165,19 +183,22 @@ template <std::copy_constructible T> class DirectedGraph {
         return *this;
     }
 
+    // Проверяет, остались ли вершины в контейнере.
     bool empty() const noexcept {
         return vertices_.empty();
     }
 
+    // Получает число вершин из размера вектора.
     size_type vertexCount() const noexcept {
         return vertices_.size();
     }
 
+    // Возвращает сохранённый счётчик дуг без обхода матрицы.
     size_type edgeCount() const noexcept {
         return edgeCount_;
     }
 
-    /// Remove all vertices and arcs, invalidating all iterators.
+    /// Удаляет все вершины и дуги, после чего прежние итераторы устаревают.
     void clear() noexcept {
         vertices_.clear();
         matrix_.clear();
@@ -185,10 +206,12 @@ template <std::copy_constructible T> class DirectedGraph {
         ++revision_;
     }
 
+    // Проверяет наличие вершины по устойчивому ID.
     bool containsVertex(vertex_id id) const noexcept {
         return findIndex(id) != vertexCount();
     }
 
+    // Проверяет оба ID и ячейку дуги в указанном направлении.
     bool containsEdge(vertex_id from, vertex_id to) const noexcept {
         const auto source = findIndex(from);
         const auto target = findIndex(to);
@@ -196,20 +219,23 @@ template <std::copy_constructible T> class DirectedGraph {
         return source < count && target < count && hasArc(source, target);
     }
 
+    // Открывает значение для изменения без перестройки связей.
     T& value(vertex_id id) {
         return vertices_[indexOf(id)].value;
     }
 
+    // Даёт прочитать значение вершины через константный граф.
     const T& value(vertex_id id) const {
         return vertices_[indexOf(id)].value;
     }
 
+    // Возвращает ID вершины после проверки итератора.
     vertex_id vertexId(const_vertex_iterator vertex) const {
         const auto index = checkedSlot(vertex);
         return vertices_[index].id;
     }
 
-    /// Append a vertex. Its ID is independent of its position and value.
+    /// Добавляет вершину и расширяет матрицу; новый ID не зависит от значения вершины.
     vertex_id addVertex(T payload) {
         if (nextId_ == std::numeric_limits<vertex_id>::max()) {
             throw std::length_error("vertex IDs exhausted");
@@ -221,6 +247,7 @@ template <std::copy_constructible T> class DirectedGraph {
         return nextId_++;
     }
 
+    // Проверяет концы и ставит единицу в матрице, отклоняя петлю или повтор.
     void addEdge(vertex_id from, vertex_id to) {
         const auto source = indexOf(from);
         const auto target = indexOf(to);
@@ -232,37 +259,44 @@ template <std::copy_constructible T> class DirectedGraph {
         ++revision_;
     }
 
+    // Находит вершину по ID и удаляет её вместе с инцидентными дугами.
     void removeVertex(vertex_id id) {
         eraseVertexAt(indexOf(id));
     }
 
+    // Проверяет итератор и удаляет вершину по его позиции.
     void removeVertex(const_vertex_iterator vertex) {
         eraseVertexAt(checkedSlot(vertex));
     }
 
+    // Находит концы по ID и удаляет дугу в заданном направлении.
     void removeEdge(vertex_id from, vertex_id to) {
         eraseArcAt(indexOf(from), indexOf(to));
     }
 
+    // Отбрасывает чужой или устаревший итератор перед удалением дуги.
     void removeEdge(const_edge_iterator edge) {
         checkedSlot(edge);
         const auto [source, target] = edge.endpoints();
         eraseArcAt(source, target);
     }
 
+    // Считает входящие дуги по столбцу вершины.
     size_type inDegree(vertex_id id) const {
         return countArcs<true>(indexOf(id));
     }
 
+    // Считает исходящие дуги по строке вершины.
     size_type outDegree(vertex_id id) const {
         return countArcs<false>(indexOf(id));
     }
 
+    // Складывает входящую и исходящую полустепени.
     size_type degree(vertex_id id) const {
         return degreeAt(indexOf(id));
     }
 
-    /// Count other arcs sharing either endpoint, counting the reciprocal arc once.
+    /// Считает другие дуги с общим концом; обратную дугу учитывает один раз.
     size_type edgeDegree(vertex_id from, vertex_id to) const {
         const auto source = indexOf(from);
         const auto target = indexOf(to);
@@ -270,6 +304,7 @@ template <std::copy_constructible T> class DirectedGraph {
         return degreeAt(source) + degreeAt(target) - 2 - hasArc(target, source);
     }
 
+    // Сверяет значения вершин по порядку и всю матрицу смежности.
     bool operator==(const DirectedGraph& other) const
         requires std::equality_comparable<T>
     {
@@ -278,6 +313,7 @@ template <std::copy_constructible T> class DirectedGraph {
                matrix_ == other.matrix_;
     }
 
+    // Упорядочивает сначала по значениям вершин, затем по матрице.
     std::weak_ordering operator<=>(const DirectedGraph& other) const
         requires requires(const T& left, const T& right) {
             { left < right } -> std::convertible_to<bool>;
@@ -296,54 +332,67 @@ template <std::copy_constructible T> class DirectedGraph {
         return order == 0 ? std::weak_ordering(matrix_ <=> other.matrix_) : order;
     }
 
+    // Даёт начальный итератор для обхода значений графа.
     vertex_iterator begin() noexcept {
         return vertices().begin();
     }
 
+    // Обозначает позицию за последней вершиной.
     vertex_iterator end() noexcept {
         return vertices().end();
     }
 
+    // Начинает обход вершин константного графа.
     const_vertex_iterator begin() const noexcept {
         return vertices().begin();
     }
 
+    // Даёт правую границу обхода константного графа.
     const_vertex_iterator end() const noexcept {
         return vertices().end();
     }
 
+    // Строит изменяемый диапазон по значениям вершин.
     auto vertices() noexcept {
         return walk<Walk::vertices>(*this);
     }
 
+    // Строит диапазон значений вершин только для чтения.
     auto vertices() const noexcept {
         return walk<Walk::vertices>(*this);
     }
 
+    // Обходит все существующие дуги по строкам матрицы.
     auto edges() noexcept {
         return walk<Walk::edges>(*this);
     }
 
+    // Обходит дуги константного графа и возвращает пары ID.
     auto edges() const noexcept {
         return walk<Walk::edges>(*this);
     }
 
+    // Собирает обход входящих и исходящих дуг выбранной вершины.
     auto incidentEdges(vertex_id id) {
         return walk<Walk::incident>(*this, indexOf(id));
     }
 
+    // Строит тот же обход для константного графа.
     auto incidentEdges(vertex_id id) const {
         return walk<Walk::incident>(*this, indexOf(id));
     }
 
+    // Строит обход значений вершин, достижимых по исходящей дуге.
     auto adjacentVertices(vertex_id id) {
         return walk<Walk::adjacent>(*this, indexOf(id));
     }
 
+    // Даёт читать значения исходящих соседей константного графа.
     auto adjacentVertices(vertex_id id) const {
         return walk<Walk::adjacent>(*this, indexOf(id));
     }
 
+    // Печатает вершины с ID и пары концов дуг через два обхода std::for_each.
     friend std::ostream& operator<<(std::ostream& out, const DirectedGraph& graph)
         requires requires(std::ostream& stream, const T& value) { stream << value; }
     {
@@ -362,6 +411,7 @@ template <std::copy_constructible T> class DirectedGraph {
     }
 
   private:
+    // Задаёт число позиций кандидатов для выбранного обхода.
     template <Walk Kind> size_type walkLimit() const noexcept {
         if constexpr (Kind == Walk::edges) {
             return matrix_.size();
@@ -372,12 +422,14 @@ template <std::copy_constructible T> class DirectedGraph {
         }
     }
 
+    // Выбирает константность итератора и собирает пару границ диапазона.
     template <Walk Kind, class Graph> static auto walk(Graph& graph, size_type pivot = 0) noexcept {
         using Cursor = Iterator<Kind, std::is_const_v<Graph>>;
         return std::ranges::subrange(Cursor(graph, 0, pivot),
                                      Cursor(graph, graph.template walkLimit<Kind>(), pivot));
     }
 
+    // Перед удалением сверяет владельца, ревизию и допустимость позиции.
     template <Walk Kind> size_type checkedSlot(Iterator<Kind, true> iterator) const {
         if (iterator.graph_ != this || iterator.revision_ != revision_ ||
             iterator.slot_ >= walkLimit<Kind>()) {
@@ -386,10 +438,12 @@ template <std::copy_constructible T> class DirectedGraph {
         return iterator.slot_;
     }
 
+    // Ищет ID в векторе; конец вектора обозначает отсутствие вершины.
     size_type findIndex(vertex_id id) const noexcept {
         return std::ranges::find(vertices_, id, &Vertex::id) - vertices_.begin();
     }
 
+    // Преобразует публичный ID в индекс или сообщает ошибку.
     size_type indexOf(vertex_id id) const {
         const auto index = findIndex(id);
         if (index == vertexCount()) {
@@ -398,20 +452,24 @@ template <std::copy_constructible T> class DirectedGraph {
         return index;
     }
 
+    // Переводит координаты ячейки в индекс плоского массива.
     size_type offset(size_type source, size_type target) const noexcept {
         return source * vertexCount() + target;
     }
 
+    // Читает признак дуги между уже найденными позициями.
     bool hasArc(size_type source, size_type target) const noexcept {
         return matrix_[offset(source, target)] != 0;
     }
 
+    // Проверяет наличие дуги перед удалением или вычислением её степени.
     void requireArc(size_type source, size_type target) const {
         if (!hasArc(source, target)) {
             throw std::invalid_argument("arc does not exist");
         }
     }
 
+    // Выбирает строку или столбец на этапе компиляции по параметру Incoming.
     template <bool Incoming> size_type countArcs(size_type index) const noexcept {
         size_type count = 0;
         for (size_type neighbor = 0; neighbor < vertexCount(); ++neighbor) {
@@ -420,10 +478,12 @@ template <std::copy_constructible T> class DirectedGraph {
         return count;
     }
 
+    // Складывает обе полустепени по внутреннему индексу.
     size_type degreeAt(size_type index) const noexcept {
         return countArcs<true>(index) + countArcs<false>(index);
     }
 
+    // Копирует старые строки в увеличенную матрицу с новым шагом строки.
     Matrix expandedMatrix() const {
         const auto count = vertexCount();
         const auto expanded = count + 1;
@@ -437,6 +497,7 @@ template <std::copy_constructible T> class DirectedGraph {
         return result;
     }
 
+    // Копирует матрицу, пропуская строку и столбец удаляемой вершины.
     Matrix matrixWithout(size_type removed) const {
         const auto count = vertexCount() - 1;
         Matrix result(count * count);
@@ -451,6 +512,7 @@ template <std::copy_constructible T> class DirectedGraph {
         return result;
     }
 
+    // Готовит матрицу и оставшиеся вершины, затем разом обновляет граф и ревизию.
     void eraseVertexAt(size_type index) {
         auto reduced = matrixWithout(index);
         std::vector<Vertex> survivors;
@@ -466,6 +528,7 @@ template <std::copy_constructible T> class DirectedGraph {
         ++revision_;
     }
 
+    // Сбрасывает ячейку и обновляет счётчик и ревизию.
     void eraseArcAt(size_type source, size_type target) {
         requireArc(source, target);
         matrix_[offset(source, target)] = 0;
