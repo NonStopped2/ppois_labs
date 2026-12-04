@@ -1,7 +1,9 @@
 #include "DemoData.hpp"
 #include <limits>
 
+// Учебное состояние и демосценарий позволяют повторить покупку с одинаковыми исходными условиями.
 namespace shop::ui {
+// Готовит известный каталог, покупателей, цены и остатки для учебного запуска.
 StoreState makeDemoStore() {
     const Address warehouseAddress("BY", "220001", "Минск", "Складская", "1");
     const DeliveryOption standard("standard", "Стандарт", {}, 30000, 1500, Money(500), Money(5000));
@@ -47,6 +49,7 @@ StoreState makeDemoStore() {
     state.postReceipt(receipt);
     return state;
 }
+// Возвращает последовательность команд сквозной демонстрации.
 std::string demoScript() {
     return R"(as customer alice
 cart add SHIRT-BLUE 3

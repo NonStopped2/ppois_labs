@@ -6,7 +6,10 @@
 #include <numeric>
 #include <set>
 
+// PriceQuote хранит результат расчёта: строки, скидку, доставку и срок действия.
+// Checkout сравнивает коммерческие условия старого и нового расчётов перед созданием заказа.
 namespace shop {
+// Проверяет согласованность строк и сохраняет коммерческие условия расчёта.
 PriceQuote::PriceQuote(std::string_view customerId, std::vector<QuoteLine> lines,
                        Address deliveryAddress, std::string_view deliveryOptionId,
                        Money deliveryFee, DiscountSource discountSource, Timestamp createdAt,
@@ -42,45 +45,58 @@ PriceQuote::PriceQuote(std::string_view customerId, std::vector<QuoteLine> lines
     total_ = goodsNet().checkedAdd(deliveryFee_);
     detail::require(total_ > Money{}, "Нулевые заказы не поддерживаются");
 }
+// Возвращает ID покупателя, которому принадлежит запись.
 const std::string& PriceQuote::customerId() const noexcept {
     return customerId_;
 }
+// Возвращает позиции документа для чтения.
 const std::vector<QuoteLine>& PriceQuote::lines() const noexcept {
     return lines_;
 }
+// Возвращает адрес, сохранённый в условиях покупки.
 const Address& PriceQuote::deliveryAddress() const noexcept {
     return deliveryAddress_;
 }
+// Возвращает ID выбранного способа доставки.
 const std::string& PriceQuote::deliveryOptionId() const noexcept {
     return deliveryOptionId_;
 }
+// Возвращает стоимость доставки в условиях покупки.
 Money PriceQuote::deliveryFee() const noexcept {
     return deliveryFee_;
 }
+// Возвращает применённый источник скидки.
 const DiscountSource& PriceQuote::discountSource() const noexcept {
     return discountSource_;
 }
+// Возвращает учебное время создания записи.
 Timestamp PriceQuote::createdAt() const noexcept {
     return createdAt_;
 }
+// Возвращает верхнюю границу срока действия расчёта.
 Timestamp PriceQuote::validUntil() const noexcept {
     return validUntil_;
 }
+// Возвращает сохранённый итог расчёта с доставкой.
 Money PriceQuote::total() const noexcept {
     return total_;
 }
+// Возвращает правила возврата из условий покупки.
 const ReturnPolicy& PriceQuote::returnPolicy() const noexcept {
     return returnPolicySnapshot_;
 }
+// Считает стоимость товаров с учётом скидок, отдельно от доставки.
 Money PriceQuote::goodsNet() const {
     return std::accumulate(lines_.begin(), lines_.end(), Money{}, [](Money sum, const auto& entry) {
         return sum.checkedAdd(entry.netTotal());
     });
 }
+// Проверяет срок действия сохранённого расчёта.
 void PriceQuote::assertUsable(Timestamp now) const {
     detail::check<QuoteChangedException>(now >= createdAt_ && now < validUntil_,
                                          "Предложение истекло или создано в будущем");
 }
+// Сравнивает значимые условия покупки при повторном расчёте.
 bool PriceQuote::sameCommercialTerms(const PriceQuote& other) const {
     return customerId_ == other.customerId_ && lines_ == other.lines_ &&
            deliveryAddress_ == other.deliveryAddress_ &&

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <numeric>
 
+// Сверка сопоставляет заказы, платежи, возвраты, резервы и исполнение.
+// Расхождения показывают нарушение связи между документами или их состояниями.
 namespace shop {
 namespace {
 void reconcileOrder(const Order& order, Timestamp end, const ReportContext& context,

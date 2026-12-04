@@ -1,6 +1,8 @@
 #include "../ConsoleApplication.hpp"
 
+// Обработчик отчёта выбирает период и печатает рассчитанные денежные и товарные показатели.
 namespace shop::ui {
+// Формирует отчёт по введённым границам учебного времени.
 void ConsoleApplication::reportCommand(Arguments& args) {
     requireOperator();
     const TimeWindow period{args.number("начало"), args.number("конец")};

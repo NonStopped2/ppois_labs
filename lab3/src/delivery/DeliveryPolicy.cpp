@@ -5,7 +5,10 @@
 #include "shop/common/Validation.hpp"
 #include <optional>
 
+// DeliveryPolicy проверяет доступность способа доставки и рассчитывает его стоимость.
+// Расчёт опирается на адрес и параметры товаров, полученные при оформлении предложения.
 namespace shop {
+// Проверяет уникальность способов доставки и соответствие сроков каждому способу.
 DeliveryPolicy::DeliveryPolicy(
     const std::vector<DeliveryOption>& choices, std::int64_t handlingDuration,
     std::map<std::string, std::pair<std::int64_t, std::int64_t>> transitDurations)
@@ -32,6 +35,7 @@ DeliveryPolicy::eligibleOptions(const Address& destination,
     }
     return result;
 }
+// Сравнивает доступные способы по стоимости для текущего набора товаров.
 DeliveryOption DeliveryPolicy::cheapestEligible(const Address& destination,
                                                 const std::vector<QuoteLine>& lines,
                                                 Money goodsNet) const {
@@ -44,18 +48,22 @@ DeliveryOption DeliveryPolicy::cheapestEligible(const Address& destination,
     detail::check<DeliveryRuleException>(chosen.has_value(), "Нет доступного способа доставки");
     return *chosen;
 }
+// Строит окно получения по срокам обработки и перевозки.
 TimeWindow DeliveryPolicy::estimateArrival(std::string_view optionId, Timestamp now) const {
     const auto duration = detail::get(transitDurationByOption_, optionId);
     const auto prepared = detail::addNonnegative(now, handlingDuration_);
     return TimeWindow(detail::addNonnegative(prepared, duration.first),
                       detail::addNonnegative(prepared, duration.second));
 }
+// Находит способ доставки по ID.
 DeliveryOption DeliveryPolicy::option(std::string_view id) const {
     return detail::get(options_, id);
 }
+// Возвращает настроенные способы доставки для чтения.
 const std::map<std::string, DeliveryOption>& DeliveryPolicy::options() const noexcept {
     return options_;
 }
+// Возвращает время обработки заказа перед доставкой.
 std::int64_t DeliveryPolicy::handlingDuration() const noexcept {
     return handlingDuration_;
 }

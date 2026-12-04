@@ -1,7 +1,9 @@
 #include "../ConsoleApplication.hpp"
 #include "InputError.hpp"
 
+// Команды отзывов передают пользовательские оценки, голоса и решения модерации в модель.
 namespace shop::ui {
+// Разбирает создание, просмотр и модерацию отзывов.
 void ConsoleApplication::reviewCommands(Arguments& args) {
     const auto action = args.take("действие");
     if (action == "add") {

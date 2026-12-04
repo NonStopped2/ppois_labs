@@ -5,8 +5,11 @@
 #include "shop/common/Validation.hpp"
 #include <algorithm>
 
+// CouponBook учитывает общую и персональную квоты кодов.
+// Оформление удерживает квоту, оплата подтверждает её, отмена неоплаченного заказа освобождает.
 namespace shop {
 
+// Регистрирует новый код и проверяет его привязку к акции.
 void CouponBook::registerCode(const Coupon& entry, const Promotion& promotion) {
     detail::check<PromotionRuleException>(entry.promotionId() == promotion.id(),
                                           "Купон относится к другой акции");
@@ -14,6 +17,7 @@ void CouponBook::registerCode(const Coupon& entry, const Promotion& promotion) {
                                             "Код купона уже существует");
 }
 
+// Суммирует удержания и подтверждения для общей и личной квот.
 CouponUsage CouponBook::usageSummary(std::string_view code, std::string_view customerId) const {
     const auto entry = coupon(code);
     CouponUsage result;
@@ -63,26 +67,32 @@ void CouponBook::confirmUse(std::string_view orderId, Timestamp now) {
     confirmedUses_.swap(confirmed);
     heldUses_.erase(order);
 }
+// Снимает удержание купона для заказа.
 void CouponBook::releaseUse(std::string_view orderId) {
     detail::check<PromotionRuleException>(!confirmedUses_.contains(std::string(orderId)),
                                           "Оплаченное применение не восстанавливается");
     detail::get(heldUses_, orderId);
     heldUses_.erase(std::string(orderId));
 }
+// Отключает применение кода в новых покупках.
 void CouponBook::disableCode(std::string_view code) {
     const auto key = Coupon::normalizeCode(code);
     detail::get(coupons_, key);
     coupons_.at(key).enabled_ = false;
 }
+// Находит правила купона по нормализованному коду.
 Coupon CouponBook::coupon(std::string_view code) const {
     return detail::get(coupons_, Coupon::normalizeCode(code));
 }
+// Даёт доступ к кодам и квотам для чтения.
 const std::map<std::string, Coupon>& CouponBook::coupons() const noexcept {
     return coupons_;
 }
+// Возвращает квоты, занятые неоплаченными заказами.
 const std::map<std::string, CouponUse>& CouponBook::heldUses() const noexcept {
     return heldUses_;
 }
+// Возвращает квоты, подтверждённые оплатой.
 const std::map<std::string, CouponUse>& CouponBook::confirmedUses() const noexcept {
     return confirmedUses_;
 }

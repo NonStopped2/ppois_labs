@@ -3,11 +3,15 @@
 #include "shop/common/Lookup.hpp"
 #include "shop/common/Validation.hpp"
 
+// PriceList хранит цены по SKU; расчёт покупки обращается к нему за актуальной ценой.
+// Изменение прайс-листа влияет на новые расчёты; сохранённые строки заказа используют снимок цены.
 namespace shop {
 
+// Задаёт нижнюю границу, ниже которой цену SKU установить нельзя.
 PriceList::PriceList(Money minimumUnitPrice) : minimumUnitPrice_(minimumUnitPrice) {
     detail::require(minimumUnitPrice > Money{}, "Минимальная цена должна быть положительной");
 }
+// Проверяет SKU и минимальную цену, затем сохраняет новую версию записи.
 void PriceList::changePrice(const ProductCatalog& catalog, std::string_view sku, Money amount,
                             Timestamp now) {
     catalog.variant(sku);
@@ -54,6 +58,7 @@ void PriceList::applyCategoryPriceChange(const ProductCatalog& catalog, std::str
     revision_ = nextRevision;
 }
 
+// Удаляет цену только для архивированного товара.
 void PriceList::removePriceForArchivedVariant(const ProductCatalog& catalog, std::string_view sku) {
     const auto item = catalog.productForSku(sku);
     detail::check<CatalogRuleException>(item.status() != ProductStatus::Published ||
@@ -64,15 +69,19 @@ void PriceList::removePriceForArchivedVariant(const ProductCatalog& catalog, std
     entries_.erase(std::string(sku));
     revision_ = nextRevision;
 }
+// Находит актуальную цену по SKU.
 PriceEntry PriceList::price(std::string_view sku) const {
     return detail::get(entries_, sku);
 }
+// Даёт доступ к текущим ценовым записям для чтения.
 const std::map<std::string, PriceEntry>& PriceList::entries() const noexcept {
     return entries_;
 }
+// Возвращает версию данных для обнаружения изменений.
 std::int64_t PriceList::revision() const noexcept {
     return revision_;
 }
+// Возвращает нижнюю границу цены единицы.
 Money PriceList::minimumUnitPrice() const noexcept {
     return minimumUnitPrice_;
 }

@@ -2,8 +2,10 @@
 #include "InputError.hpp"
 #include "shop/application/ReturnProcessing.hpp"
 
+// Команды возврата передают заявку, результаты осмотра и завершение в ReturnProcessing.
 namespace shop::ui {
 namespace {
+// Преобразует текст команды в причину возврата.
 ReturnReason reason(std::string_view text) {
     if (text == "changed-mind") {
         return ReturnReason::ChangedMind;
@@ -16,6 +18,7 @@ ReturnReason reason(std::string_view text) {
     }
     throw InputError("Причина: changed-mind/defective/wrong-item");
 }
+// Преобразует текст команды в состояние осмотренного товара.
 ItemCondition condition(std::string_view text) {
     if (text == "unopened") {
         return ItemCondition::Unopened;
@@ -32,6 +35,7 @@ ItemCondition condition(std::string_view text) {
     throw InputError("Состояние: unopened/opened/defective/incomplete");
 }
 } // namespace
+// Отделяет команды покупателя по заявке от операторского осмотра и завершения.
 void ConsoleApplication::returnCommands(Arguments& args) {
     const auto action = args.take("действие");
     ReturnProcessing process(state_);

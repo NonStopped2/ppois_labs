@@ -7,7 +7,10 @@
 #include "shop/returns/ReturnRequest.hpp"
 #include <algorithm>
 
+// ReturnPolicy хранит сроки, причины и условия возврата.
+// Возмещение рассчитывается по ценам оплаченного заказа с учётом уже завершённых возвратов.
 namespace shop {
+// Проверяет окно возврата, допустимые причины и правила продажи после осмотра.
 ReturnPolicy::ReturnPolicy(std::int64_t returnWindow, std::set<std::string> nonReturnableCategories,
                            std::set<ReturnReason> allowedReasons,
                            std::set<ItemCondition> restockableConditions)
@@ -28,33 +31,41 @@ ReturnPolicy::ReturnPolicy(std::int64_t returnWindow, std::set<std::string> nonR
                         "Брак и некомплект нельзя вернуть в доступные остатки");
     }
 }
+// Возвращает длительность окна возврата после получения.
 std::int64_t ReturnPolicy::returnWindow() const noexcept {
     return returnWindow_;
 }
+// Возвращает категории, исключённые из возврата.
 const std::set<std::string>& ReturnPolicy::nonReturnableCategories() const noexcept {
     return nonReturnableCategories_;
 }
+// Возвращает разрешённые причины возврата.
 const std::set<ReturnReason>& ReturnPolicy::allowedReasons() const noexcept {
     return allowedReasons_;
 }
+// Возвращает состояния товара, допускающие возвращение в продажу.
 const std::set<ItemCondition>& ReturnPolicy::restockableConditions() const noexcept {
     return restockableConditions_;
 }
+// Возвращает признак, допускает ли сохранённое правило возврат этой позиции.
 bool ReturnPolicy::returnEligible(const ProductCatalog& catalog, std::string_view sku) const {
     const auto item = catalog.productForSku(sku);
     return std::none_of(
         nonReturnableCategories_.begin(), nonReturnableCategories_.end(),
         [&catalog, &item](const auto& id) { return catalog.isInCategory(item.categoryId(), id); });
 }
+// Рассчитывает конец окна возврата от даты получения заказа.
 Timestamp ReturnPolicy::deadline(Timestamp deliveredAt) const {
     return detail::addNonnegative(deliveredAt, returnWindow_);
 }
+// Проверяет право вернуть товар, причину и срок подачи заявки.
 void ReturnPolicy::assertEligible(bool purchasedEligibility, Timestamp deliveredAt,
                                   ReturnReason reason, Timestamp now) const {
     detail::check<ReturnRuleException>(purchasedEligibility && allowedReasons_.contains(reason) &&
                                            now >= deliveredAt && now < deadline(deliveredAt),
                                        "Возврат недоступен по условиям покупки, причине или сроку");
 }
+// Определяет, допускает ли состояние товара возвращение в продажу.
 bool ReturnPolicy::classifyRestockability(ItemCondition condition) const {
     detail::require(condition == ItemCondition::Unopened || condition == ItemCondition::Opened ||
                         condition == ItemCondition::Defective ||
@@ -62,6 +73,7 @@ bool ReturnPolicy::classifyRestockability(ItemCondition condition) const {
                     "Неизвестное состояние товара");
     return restockableConditions_.contains(condition);
 }
+// Смещение пропускает уже возвращённые единицы той же строки, включая их доли скидки.
 Money ReturnPolicy::calculateRefund(
     const Order& order, const ReturnRequest& request, const ReturnInspection& inspection,
     const std::map<std::string, std::int64_t>& completedQuantities) const {

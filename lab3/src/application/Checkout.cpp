@@ -9,8 +9,11 @@
 #include <algorithm>
 #include <set>
 
+// Checkout связывает корзину, расчёт цены, склад и реестр заказов.
+// При оформлении сверяет условия покупки и фиксирует заказ, резерв и очистку корзины вместе.
 namespace shop {
 Checkout::Checkout(StoreState& state) : state_(state) {}
+// Проверяет корзину и доступность товара; резерв создаётся лишь при оформлении.
 PriceQuote Checkout::preview(std::string_view actor, const Address& destination,
                              std::string_view deliveryOptionId) const {
     const auto customer = state_.customer(actor);
@@ -25,12 +28,12 @@ PriceQuote Checkout::preview(std::string_view actor, const Address& destination,
     return state_.pricingPolicy_.makeQuote(cart, customer, destination, deliveryOptionId,
                                            state_.pricingContext(actor), state_.now());
 }
-// Повтор операции проверяем до повторного расчёта и удержания товара. Новые изменения готовятся
-// вместе.
+// Оформляет заказ по условиям, которые покупатель подтвердил в расчёте.
 std::string Checkout::placeOrder(std::string_view actor, const PriceQuote& acceptedQuote,
                                  std::string_view operationId) {
     const CommandSignature signature{
         CommandKind::PlaceOrder, std::string(actor), "", {}, {}, std::nullopt, acceptedQuote};
+    // Повтор проверяем первым: после успешного оформления корзина уже очищена.
     if (const auto replay = replayOperation(state_.operations_, operationId, signature)) {
         return std::get<std::string>(*replay);
     }
@@ -38,6 +41,7 @@ std::string Checkout::placeOrder(std::string_view actor, const PriceQuote& accep
     detail::check<QuoteChangedException>(acceptedQuote.customerId() == actor,
                                          "Предложение принадлежит другому покупателю");
     acceptedQuote.assertUsable(now);
+    // Пока покупатель подтверждал расчёт, цены, состав корзины или доступность могли измениться.
     const auto recalculated =
         preview(actor, acceptedQuote.deliveryAddress(), acceptedQuote.deliveryOptionId());
     detail::check<QuoteChangedException>(acceptedQuote.sameCommercialTerms(recalculated),
@@ -48,6 +52,7 @@ std::string Checkout::placeOrder(std::string_view actor, const PriceQuote& accep
     const auto deadline = detail::addNonnegative(now, state_.paymentLifetime_);
     const Order order(id, recalculated, reservationId, now, deadline, operationId);
     change.inventory().reserve(reservationId, id, order.quantities(), now, deadline);
+    // Держим квоту до оплаты, чтобы другой заказ не занял её в это время.
     if (order.discountSource().couponCode) {
         change.coupons().reserveUse(*order.discountSource().couponCode, state_.customer(actor),
                                     detail::get(state_.promotions_, order.discountSource().id), id,
@@ -55,6 +60,7 @@ std::string Checkout::placeOrder(std::string_view actor, const PriceQuote& accep
     }
     change.orders().add(order);
     change.carts().at(std::string(actor)).clear();
+    // Результат повтора появится в журнале вместе с самим заказом.
     recordOperation(change.operations(), operationId, signature, id);
     change.commit();
     return id;
@@ -81,6 +87,7 @@ std::vector<std::string> Checkout::expireUnpaidOrders() {
     }
     return overdue;
 }
+// Переносит выбранные позиции одного покупателя из корзины в избранное одной операцией.
 void Checkout::moveCartItemsToWishlist(std::string_view actor, const std::vector<std::string>& skus,
                                        std::string_view operationId) {
     auto selected = skus;

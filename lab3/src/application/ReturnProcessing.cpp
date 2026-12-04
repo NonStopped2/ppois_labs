@@ -9,8 +9,11 @@
 #include <numeric>
 #include <set>
 
+// ReturnProcessing связывает заявку, осмотр, исходный заказ и платёж.
+// При завершении согласует денежное возмещение, склад, лояльность и историю заказа.
 namespace shop {
 namespace {
+// Строит параметры операции возврата для сравнения повторов.
 CommandSignature signatureFor(CommandKind kind, std::string_view actor, std::string_view entity,
                               std::vector<ReturnSelection> selections = {},
                               std::vector<InspectionResult> results = {},
@@ -64,6 +67,7 @@ ReturnProcessing::buildLines(const Order& order,
     }
     return result;
 }
+// Заявка фиксирует намерение покупателя; деньги и остатки изменятся при завершении.
 std::string ReturnProcessing::open(std::string_view actor, std::string_view orderId,
                                    const std::vector<ReturnSelection>& selections,
                                    std::string_view operationId) {
@@ -119,6 +123,7 @@ std::string ReturnProcessing::inspect(std::string_view requestId,
     change.commit();
     return id;
 }
+// Фиксирует отказ в возврате и сообщает его причину в заявке.
 void ReturnProcessing::reject(std::string_view requestId, std::string_view reason,
                               std::string_view operationId) {
     const auto explanation = detail::text(reason, "причина отказа возврата");
@@ -134,6 +139,7 @@ void ReturnProcessing::reject(std::string_view requestId, std::string_view reaso
     recordOperation(change.operations(), operationId, signature);
     change.commit();
 }
+// Даёт владельцу отозвать заявку до осмотра.
 void ReturnProcessing::withdraw(std::string_view actor, std::string_view requestId,
                                 std::string_view operationId) {
     const auto signature = signatureFor(CommandKind::WithdrawReturn, actor, requestId);
@@ -161,6 +167,7 @@ Money ReturnProcessing::complete(std::string_view requestId, std::string_view op
     auto order = *state_.orders_.order(request.orderId());
     const auto amount = order.returnPolicy().calculateRefund(order, request, inspection,
                                                              completedQuantities(order.id()));
+    // Возмещение зависит от принятых единиц, а на склад идут только пригодные к продаже.
     std::map<std::string, std::int64_t> restock;
     for (const auto& [sku, result] : inspection.results()) {
         if (result.restockQuantity() > 0) {
@@ -189,6 +196,7 @@ Money ReturnProcessing::complete(std::string_view requestId, std::string_view op
     change.commit();
     return amount;
 }
+// Заменяет позиции открытой заявки с повторной проверкой покупки и сроков.
 void ReturnProcessing::amendSubmitted(std::string_view actor, std::string_view requestId,
                                       const std::vector<ReturnSelection>& selections,
                                       std::string_view operationId) {
@@ -205,6 +213,7 @@ void ReturnProcessing::amendSubmitted(std::string_view actor, std::string_view r
     recordOperation(change.operations(), operationId, signature);
     change.commit();
 }
+// Закрывает заявки, по которым товар не поступил к концу срока.
 std::vector<std::string> ReturnProcessing::closeExpiredUnreceived() {
     std::vector<std::string> closed;
     for (const auto& [id, request] : state_.returnRequests_) {

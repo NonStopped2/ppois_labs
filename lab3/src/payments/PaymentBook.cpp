@@ -6,7 +6,10 @@
 #include "shop/common/Validation.hpp"
 #include <algorithm>
 
+// PaymentBook хранит попытки оплаты, успешные платежи и возвраты денег по заказам.
+// Даже отказ сохраняется как попытка; возврат денег привязан к исходному платежу.
 namespace shop {
+// Меняет местами платёжные реестры и индекс повторов.
 void PaymentBook::swap(PaymentBook& other) noexcept {
     attempts_.swap(other.attempts_);
     payments_.swap(other.payments_);
@@ -100,19 +103,23 @@ Refund PaymentBook::refund(std::string_view id, std::string_view operationId,
     swap(candidate);
     return result;
 }
+// Ищет успешный платёж конкретного заказа.
 std::optional<Payment> PaymentBook::findPaymentForOrder(std::string_view orderId) const {
     const auto found =
         std::find_if(payments_.begin(), payments_.end(),
                      [orderId](const auto& pair) { return pair.second.orderId() == orderId; });
     return found == payments_.end() ? std::nullopt : std::optional<Payment>(found->second);
 }
+// Находит финансовую запись по ID платежа.
 Payment PaymentBook::payment(std::string_view id) const {
     return detail::get(payments_, id);
 }
+// Подсчитывает уже возвращённые деньги по заказу.
 Money PaymentBook::refundedForOrder(std::string_view orderId) const {
     const auto document = findPaymentForOrder(orderId);
     return document ? document->refundedTotal(refunds_) : Money{};
 }
+// Сверяет баланс заказа с платежом, попытками и возмещениями.
 std::vector<std::string> PaymentBook::reconcileOrderBalance(const Order& order) const {
     std::vector<std::string> issues;
     const auto document = findPaymentForOrder(order.id());
@@ -149,6 +156,7 @@ std::vector<std::string> PaymentBook::reconcileOrderBalance(const Order& order) 
     }
     return issues;
 }
+// Считает результаты попыток за период, включая оплаты после отказа.
 AttemptAnalysis PaymentBook::attemptOutcomeAnalysis(const TimeWindow& period) const {
     std::map<std::string, Timestamp> firstAttempts;
     for (const auto& [id, attempt] : attempts_) {
@@ -186,15 +194,19 @@ AttemptAnalysis PaymentBook::attemptOutcomeAnalysis(const TimeWindow& period) co
     }
     return result;
 }
+// Возвращает журнал всех попыток оплаты.
 const std::map<std::string, PaymentAttempt>& PaymentBook::attempts() const noexcept {
     return attempts_;
 }
+// Возвращает журнал успешных оплат.
 const std::map<std::string, Payment>& PaymentBook::payments() const noexcept {
     return payments_;
 }
+// Возвращает журнал денежных возмещений.
 const std::map<std::string, Refund>& PaymentBook::refunds() const noexcept {
     return refunds_;
 }
+// Возвращает индекс платёжных операций для распознавания повторов.
 const std::map<std::string, PaymentOperation>& PaymentBook::operationIndex() const noexcept {
     return operationIndex_;
 }

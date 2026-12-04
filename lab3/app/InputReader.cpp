@@ -4,11 +4,14 @@
 #include <cctype>
 #include <charconv>
 
+// InputReader разбирает командную строку и сохраняет строки в кавычках как один аргумент.
 namespace shop::ui {
 namespace {
+// Распознаёт разделитель аргументов с корректным преобразованием байта.
 bool space(char ch) {
     return std::isspace(static_cast<unsigned char>(ch));
 }
+// Проверяет байты текста до передачи аргумента предметной модели.
 bool isValidUtf8(std::string_view text) {
     constexpr std::array minimumCodePoints{0x80, 0x800, 0x10000};
     std::size_t position = 0;
@@ -40,6 +43,7 @@ bool isValidUtf8(std::string_view text) {
     }
     return true;
 }
+// Читает токен, обрабатывая кавычки и экранирование.
 std::string readToken(std::string_view line, std::size_t& position) {
     const bool quoted = line[position] == '"';
     if (quoted) {
@@ -80,6 +84,7 @@ std::string readToken(std::string_view line, std::size_t& position) {
     return result;
 }
 } // namespace
+// Разбивает строку на аргументы и проверяет допустимый размер ввода.
 std::vector<std::string> InputReader::tokenize(std::string_view line) {
     if (line.size() > 8192) {
         throw InputError("Команда слишком длинная");
@@ -101,6 +106,7 @@ std::vector<std::string> InputReader::tokenize(std::string_view line) {
     }
     return result;
 }
+// Разбирает целое число целиком, включая проверку диапазона.
 std::int64_t InputReader::integer(std::string_view text) {
     if (text.empty()) {
         throw InputError("Ожидалось непустое целое число");
@@ -112,6 +118,7 @@ std::int64_t InputReader::integer(std::string_view text) {
     }
     return result;
 }
+// Принимает только два значения логического параметра.
 bool InputReader::yesNo(std::string_view text) {
     if (text == "yes") {
         return true;

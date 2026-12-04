@@ -3,8 +3,10 @@
 #include "shop/common/Lookup.hpp"
 #include "shop/common/Validation.hpp"
 
+// Сверка документов проверяет, согласуются ли оплаты и возвраты с заказами и записями осмотра.
 namespace shop {
 using namespace snapshot;
+// Сверяет попытки оплаты и связанные денежные документы с заказами.
 void SnapshotCodec::validatePayments(const StoreState& state) {
     std::set<std::string> paymentOrders;
     std::set<std::string> indexedAttempts;
@@ -115,6 +117,7 @@ void SnapshotCodec::validatePayments(const StoreState& state) {
                 indexedRefunds.size() == state.payments_.refunds().size(),
             "Финансовые документы без защиты повторов");
 }
+// Сверяет заявки, осмотры и возмещения с данными заказа.
 void SnapshotCodec::validateReturns(const StoreState& state) {
     std::set<std::string> activeOrders;
     std::set<std::string> referencedInspections;

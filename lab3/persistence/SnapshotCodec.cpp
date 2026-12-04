@@ -1,8 +1,11 @@
 #include "SnapshotCodec.hpp"
 #include "SnapshotJson.hpp"
 
+// SnapshotCodec переводит StoreState в версионированный JSON и восстанавливает объекты из него.
+// После разбора сверяет связи между реестрами и сравнивает результат с исходным документом.
 namespace shop {
 using namespace snapshot;
+// Собирает полный снимок с версией формата, реестрами и служебными данными.
 Json SnapshotCodec::writeState(const StoreState& state) {
     return {{"format", "ppois-online-store"},
             {"version", 1},
@@ -121,6 +124,7 @@ Json SnapshotCodec::writeState(const StoreState& state) {
                              {"result", resultValue(pair.second.result)}};
              })}};
 }
+// Восстанавливает отдельный магазин, включая часы, журнал повторов и счётчик ID.
 StoreState SnapshotCodec::readState(const Json& data) {
     object(data);
     require(string(data.at("format")) == "ppois-online-store" && integer(data.at("version")) == 1,
@@ -155,6 +159,7 @@ StoreState SnapshotCodec::readState(const Json& data) {
     require(writeState(state) == data, "Снимок содержит неизвестные или противоречивые поля");
     return state;
 }
+// Сверяет состояние и формирует текст JSON с ограничением размера.
 std::string SnapshotCodec::encode(const StoreState& state) {
     try {
         validate(state);
@@ -169,6 +174,7 @@ std::string SnapshotCodec::encode(const StoreState& state) {
         throw SnapshotException(std::string("Ошибка кодирования JSON: ") + error.what());
     }
 }
+// Разбирает JSON, отклоняет неоднозначный ввод и восстанавливает магазин.
 StoreState SnapshotCodec::decode(std::string_view document) {
     try {
         require(!document.empty() && document.size() <= MaximumSnapshotBytes,

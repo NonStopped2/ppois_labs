@@ -6,30 +6,41 @@
 #include "shop/orders/OrderBook.hpp"
 #include <algorithm>
 
+// Inventory ведёт физический остаток по SKU и резервы, привязанные к заказам.
+// Резерв уменьшает доступное количество; передача заказа списывает товар со склада.
 namespace shop {
+// Начинает складской учёт для переданного Warehouse.
 Inventory::Inventory(Warehouse warehouse) : warehouse_(std::move(warehouse)) {}
+// Даёт доступ к данным склада, к которому привязаны резервы.
 const Warehouse& Inventory::warehouse() const noexcept {
     return warehouse_;
 }
+// Возвращает учтённые складские позиции по SKU.
 const std::map<std::string, StockItem>& Inventory::items() const noexcept {
     return items_;
 }
+// Возвращает складские резервы, сгруппированные по их ID.
 const std::map<std::string, StockReservation>& Inventory::reservations() const noexcept {
     return reservations_;
 }
+// Возвращает журнал проведённых приходов.
 const std::map<std::string, StockReceipt>& Inventory::postedReceipts() const noexcept {
     return postedReceipts_;
 }
+// Находит складскую позицию по SKU.
 StockItem Inventory::item(std::string_view sku) const {
     return detail::get(items_, sku);
 }
+// Находит резерв по идентификатору.
 StockReservation Inventory::reservation(std::string_view id) const {
     return detail::get(reservations_, id);
 }
+// Возвращает количество, ещё доступное покупателям.
 std::int64_t Inventory::available(std::string_view sku) const {
     const auto found = items_.find(std::string(sku));
     return found == items_.end() ? 0 : found->second.available();
 }
+// Заводит складскую запись для SKU, известного каталогу.
 void Inventory::addStockItem(const ProductCatalog& catalog, std::string_view sku,
                              std::int64_t reorderPoint) {
     catalog.variant(sku);
@@ -37,6 +48,7 @@ void Inventory::addStockItem(const ProductCatalog& catalog, std::string_view sku
     detail::check<DuplicateEntityException>(items_.emplace(entry.sku(), entry).second,
                                             "Остаток SKU уже заведён");
 }
+// Согласует пополнение остатков с записью о проведённой поставке.
 void Inventory::postReceipt(const StockReceipt& receipt, const ProductCatalog& catalog) {
     const auto found = postedReceipts_.find(receipt.id());
     if (found != postedReceipts_.end()) {
@@ -81,16 +93,19 @@ void Inventory::reserve(std::string_view id, std::string_view orderId,
     items_.swap(candidateItems);
     reservations_.swap(candidateReservations);
 }
+// Оплата подтверждает существующий резерв, физическое количество остаётся прежним.
 void Inventory::confirm(std::string_view id, Timestamp now) {
     const auto key = std::string(id);
     detail::get(reservations_, key);
     reservations_.at(key).confirm(now);
 }
+// Продлевает срок резерва с проверкой допустимого состояния.
 void Inventory::extend(std::string_view id, Timestamp now, Timestamp deadline) {
     const auto key = std::string(id);
     detail::get(reservations_, key);
     reservations_.at(key).extend(now, deadline);
 }
+// Отправка списывает удержанный товар, отмена и истечение возвращают его в доступный остаток.
 void Inventory::finish(std::string_view id, Timestamp now, ReservationStatus target) {
     auto entry = reservation(id);
     if (target == ReservationStatus::Consumed) {
@@ -113,9 +128,11 @@ void Inventory::finish(std::string_view id, Timestamp now, ReservationStatus tar
     items_.swap(candidateItems);
     reservations_.swap(candidateReservations);
 }
+// Возвращает удержанные единицы в свободный остаток.
 void Inventory::release(std::string_view id, Timestamp now) {
     finish(id, now, ReservationStatus::Released);
 }
+// Снимает истёкший резерв и освобождает его количество.
 void Inventory::expire(std::string_view id, Timestamp now) {
     finish(id, now, ReservationStatus::Expired);
 }
@@ -123,6 +140,7 @@ void Inventory::expire(std::string_view id, Timestamp now) {
 void Inventory::consume(std::string_view id, Timestamp now) {
     finish(id, now, ReservationStatus::Consumed);
 }
+// Добавляет пригодные после возврата единицы к физическому остатку.
 void Inventory::restock(const std::map<std::string, std::int64_t>& quantities) {
     auto candidate = items_;
     for (const auto& [sku, quantity] : quantities) {
@@ -137,6 +155,7 @@ void Inventory::applyStockCount(std::string_view sku, std::int64_t actual) {
     detail::get(items_, key);
     items_.at(key).applyCount(actual);
 }
+// Находит позиции, доступный остаток которых ниже порога пополнения.
 std::map<std::string, std::int64_t> Inventory::replenishmentNeeds() const {
     std::map<std::string, std::int64_t> result;
     for (const auto& [sku, entry] : items_) {
@@ -146,6 +165,7 @@ std::map<std::string, std::int64_t> Inventory::replenishmentNeeds() const {
     }
     return result;
 }
+// Сверяет количества и связи действующих резервов.
 std::vector<std::string> Inventory::auditReservations() const {
     std::map<std::string, std::int64_t> held;
     std::vector<std::string> issues;
@@ -168,6 +188,7 @@ std::vector<std::string> Inventory::auditReservations() const {
     }
     return issues;
 }
+// Сверяет количества и связи действующих резервов.
 std::vector<std::string> Inventory::auditReservations(const OrderBook& orders) const {
     auto issues = auditReservations();
     for (const auto& [id, entry] : reservations_) {

@@ -1,8 +1,10 @@
 #include "SnapshotCodec.hpp"
 #include "SnapshotJson.hpp"
 
+// Снимок заявок, осмотров и отзывов сохраняет их связи с заказами и товарными позициями.
 namespace shop {
 using namespace snapshot;
+// Записывает заявки и осмотры с их связями.
 Json SnapshotCodec::writeReturns(const StoreState& state) {
     return {{"requests", arrayOf(state.returnRequests_,
                                  [](const auto& pair) {
@@ -37,6 +39,7 @@ Json SnapshotCodec::writeReturns(const StoreState& state) {
                               })}};
              })}};
 }
+// Восстанавливает заявки на возврат и проведённые осмотры.
 void SnapshotCodec::readReturns(StoreState& state, const Json& data) {
     object(data);
     for (const auto& saved : array(data.at("requests"))) {
@@ -95,6 +98,7 @@ void SnapshotCodec::readReturns(StoreState& state, const Json& data) {
         require(item.status() == status, "Состояние заявки не совпадает с документами");
     }
 }
+// Восстанавливает отзывы с проверкой их связи с данными магазина.
 ReviewBook SnapshotCodec::readReviews(const Json& data, const StoreState& state) {
     object(data);
     ReviewBook result;

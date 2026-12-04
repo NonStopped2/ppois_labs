@@ -1,16 +1,20 @@
 #include "SnapshotJson.hpp"
 
+// Журнал операций сохраняется вместе с параметрами команды, чтобы повтор работал после загрузки.
 namespace shop::snapshot {
+// Записывает результат попытки, включая связь с успешным платежом.
 Json outcomeValue(const AttemptOutcome& item) {
     return {{"attempt_id", item.attemptId},
             {"payment_id", nullable(item.paymentId)},
             {"successful", item.successful}};
 }
+// Восстанавливает сохранённый результат попытки оплаты.
 AttemptOutcome outcome(const Json& data) {
     object(data);
     return {string(data.at("attempt_id")), optionalString(data.at("payment_id")),
             boolean(data.at("successful"))};
 }
+// Сохраняет параметры команды для распознавания повторов после загрузки.
 Json signatureValue(const CommandSignature& item) {
     return {{"kind", enumValue(item.kind)},
             {"actor", item.actor},
@@ -28,6 +32,7 @@ Json signatureValue(const CommandSignature& item) {
             {"inspection_results",
              arrayOf(item.inspectionResults, [](const auto& entry) { return value(entry); })}};
 }
+// Восстанавливает параметры для точной сверки повторной команды.
 CommandSignature signature(const Json& data) {
     object(data);
     CommandSignature result;
@@ -51,6 +56,7 @@ CommandSignature signature(const Json& data) {
         vectorOf<InspectionResult>(data.at("inspection_results"), inspectionResult);
     return result;
 }
+// Сохраняет значение и тип результата операции.
 Json resultValue(const OperationResult& item) {
     Json encoded = nullptr;
     if (const auto* text = std::get_if<std::string>(&item)) {
@@ -64,6 +70,7 @@ Json resultValue(const OperationResult& item) {
     }
     return {{"kind", item.index()}, {"value", encoded}};
 }
+// Восстанавливает сохранённый результат с учётом его типа.
 OperationResult operationResult(const Json& data) {
     object(data);
     const auto kind = integer(data.at("kind"));
@@ -78,6 +85,7 @@ OperationResult operationResult(const Json& data) {
     default: throw SnapshotException("Неизвестный тип результата команды");
     }
 }
+// Записывает данные операции из платёжного журнала.
 Json paymentOperationValue(const PaymentOperation& item) {
     if (const auto* attempt = std::get_if<AttemptOperation>(&item)) {
         return {{"kind", 0},
@@ -95,6 +103,7 @@ Json paymentOperationValue(const PaymentOperation& item) {
             {"amount", refund.amount.kopecks()},
             {"result_id", refund.resultId}};
 }
+// Восстанавливает операцию платёжного журнала.
 PaymentOperation paymentOperation(const Json& data) {
     object(data);
     const auto kind = integer(data.at("kind"));

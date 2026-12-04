@@ -1,8 +1,10 @@
 #include "SnapshotCodec.hpp"
 #include "SnapshotJson.hpp"
 
+// Снимок склада восстанавливает позиции, резервы и приходные документы.
 namespace shop {
 using namespace snapshot;
+// Восстанавливает остатки, документы прихода и складские резервы.
 Inventory SnapshotCodec::readInventory(const Json& data) {
     object(data);
     const auto& savedWarehouse = object(data.at("warehouse"));
@@ -52,6 +54,7 @@ Inventory SnapshotCodec::readInventory(const Json& data) {
     }
     return result;
 }
+// Записывает склад и учётные документы, необходимые для продолжения работы.
 Json SnapshotCodec::writeInventory(const Inventory& inventory) {
     const auto& warehouse = inventory.warehouse();
     return {{"warehouse",

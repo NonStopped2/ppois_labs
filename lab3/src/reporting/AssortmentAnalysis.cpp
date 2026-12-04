@@ -2,7 +2,10 @@
 #include "shop/reporting/SalesReport.hpp"
 #include <algorithm>
 
+// Анализ ассортимента использует товарные итоги по SKU и группирует их для ABC-отчёта.
+// Отдельный расчёт качества разбирает факты осмотра возвращённого товара.
 namespace shop {
+// Группирует SKU по долям чистой стоимости проданных товаров.
 std::vector<AbcEntry> SalesReport::abcAnalysis(std::int64_t aBoundaryBps,
                                                std::int64_t bBoundaryBps) const {
     detail::check<ReportRuleException>(aBoundaryBps > 0 && bBoundaryBps > aBoundaryBps &&

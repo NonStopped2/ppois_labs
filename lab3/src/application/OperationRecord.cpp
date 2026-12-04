@@ -3,7 +3,10 @@
 #include "shop/common/Lookup.hpp"
 #include "shop/common/Validation.hpp"
 
+// Журнал связывает ID команды с её параметрами и результатом.
+// При повторе с теми же данными возвращаем прежний результат до каких-либо изменений.
 namespace shop {
+// Выбирает свободный ключ для системной команды при коллизии.
 std::string unusedOperationId(const OperationJournal& journal, std::string_view preferred) {
     const auto base = detail::text(preferred, "ID команды");
     auto candidate = base;
@@ -13,6 +16,7 @@ std::string unusedOperationId(const OperationJournal& journal, std::string_view 
     }
     return detail::text(candidate, "ID команды");
 }
+// Возвращает прежний результат либо отклоняет повтор ID с другими параметрами.
 std::optional<OperationResult> replayOperation(const OperationJournal& journal,
                                                std::string_view operationId,
                                                const CommandSignature& signature) {
@@ -25,6 +29,7 @@ std::optional<OperationResult> replayOperation(const OperationJournal& journal,
                                                "ID команды уже использован с другими данными");
     return found->second.result;
 }
+// Связывает ключ с параметрами и результатом при успешной подготовке.
 void recordOperation(OperationJournal& journal, std::string_view operationId,
                      const CommandSignature& signature, const OperationResult& result) {
     const auto key = detail::text(operationId, "ID команды");

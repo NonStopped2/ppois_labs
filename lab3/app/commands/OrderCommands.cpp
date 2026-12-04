@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <array>
 
+// Команды заказа связывают ввод покупателя и оператора с Checkout и OrderProcessing.
 namespace shop::ui {
 namespace {
+// Разбирает необязательный фильтр заказов по этапу обработки.
 std::optional<OrderStatus> selectedStatus(std::string_view value) {
     if (value == "-") {
         return std::nullopt;
@@ -20,6 +22,7 @@ std::optional<OrderStatus> selectedStatus(std::string_view value) {
     throw InputError("Статус: unpaid/paid/picking/shipped/delivered/cancelled/expired/-");
 }
 } // namespace
+// Разбирает команды заказа, оплаты и комплектации и передаёт их координаторам.
 void ConsoleApplication::orderCommands(std::string_view command, Arguments& args) {
     const auto action = args.take("действие");
     OrderProcessing process(state_);

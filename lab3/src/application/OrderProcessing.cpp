@@ -11,8 +11,11 @@
 #include "shop/common/Validation.hpp"
 #include <algorithm>
 
+// OrderProcessing согласует переходы заказа с оплатой, складом и комплектацией.
+// Order проверяет свой статус, а координатор обновляет связанные реестры одной операцией.
 namespace shop {
 namespace {
+// Собирает ключевые параметры команды для журнала операций.
 CommandSignature command(CommandKind kind, std::string_view actor, std::string_view entity,
                          std::vector<std::string> texts = {},
                          std::vector<std::int64_t> numbers = {},
@@ -25,6 +28,7 @@ CommandSignature command(CommandKind kind, std::string_view actor, std::string_v
             std::move(delivery),
             std::nullopt};
 }
+// Сверяет резерв со строками заказа и требуемым состоянием.
 void assertReservation(const Inventory& inventory, const Order& order, ReservationStatus expected) {
     const auto reservation = inventory.reservation(order.reservationId());
     detail::check<ReservationStateException>(
@@ -56,6 +60,7 @@ AttemptOutcome OrderProcessing::pay(std::string_view actor, std::string_view ord
     const auto paymentId = accepted ? change.nextId("payment") : std::string{};
     auto result = change.payments().recordAttempt(attemptId, paymentId, order, amount, method, now,
                                                   accepted, reason, operationId);
+    // Отказ оставляет резерв удержанным: покупатель может повторить оплату до срока.
     if (accepted) {
         change.inventory().confirm(order.reservationId(), now);
         if (order.discountSource().couponCode) {
@@ -68,6 +73,7 @@ AttemptOutcome OrderProcessing::pay(std::string_view actor, std::string_view ord
     change.commit();
     return result;
 }
+// Отменяет неотправленный заказ и согласует освобождение резерва и возмещение оплаты.
 void OrderProcessing::cancel(std::string_view actor, std::string_view orderId,
                              std::string_view operationId) {
     const auto signature = command(CommandKind::Cancel, actor, orderId);
@@ -102,6 +108,7 @@ void OrderProcessing::cancel(std::string_view actor, std::string_view orderId,
     recordOperation(change.operations(), operationId, signature);
     change.commit();
 }
+// Комплектация начинается с подтверждённого резерва и создаёт отдельное исполнение заказа.
 std::string OrderProcessing::startPicking(std::string_view orderId, std::string_view operationId) {
     const auto signature = command(CommandKind::StartPicking, "operator", orderId);
     if (const auto replay = replayOperation(state_.operations_, operationId, signature)) {
@@ -121,6 +128,7 @@ std::string OrderProcessing::startPicking(std::string_view orderId, std::string_
     change.commit();
     return id;
 }
+// Подбор и упаковка меняют исполнение; склад списывает товар при передаче перевозчику.
 void OrderProcessing::changeFulfillment(std::string_view orderId, CommandKind kind,
                                         std::string_view sku, std::int64_t quantity,
                                         std::string_view operationId) {
@@ -144,17 +152,21 @@ void OrderProcessing::changeFulfillment(std::string_view orderId, CommandKind ki
     recordOperation(change.operations(), operationId, signature);
     change.commit();
 }
+// Увеличивает подобранное количество, сверяя его с требуемым по SKU.
 void OrderProcessing::pick(std::string_view orderId, std::string_view sku, std::int64_t quantity,
                            std::string_view operationId) {
     changeFulfillment(orderId, CommandKind::Pick, sku, quantity, operationId);
 }
+// Возвращает ошибочно подобранные единицы на этапе комплектации.
 void OrderProcessing::undoPick(std::string_view orderId, std::string_view sku,
                                std::int64_t quantity, std::string_view operationId) {
     changeFulfillment(orderId, CommandKind::UndoPick, sku, quantity, operationId);
 }
+// Отмечает окончание подбора и упаковку всех позиций заказа.
 void OrderProcessing::pack(std::string_view orderId, std::string_view operationId) {
     changeFulfillment(orderId, CommandKind::Pack, "", 0, operationId);
 }
+// Возвращает упакованный заказ в подбор до передачи перевозчику.
 void OrderProcessing::reopenPicking(std::string_view orderId, std::string_view operationId) {
     changeFulfillment(orderId, CommandKind::ReopenPicking, "", 0, operationId);
 }
@@ -206,6 +218,7 @@ void OrderProcessing::confirmDelivery(std::string_view actor, std::string_view o
     recordOperation(change.operations(), operationId, signature);
     change.commit();
 }
+// Продлевает срок неоплаченного заказа вместе со сроком его резерва.
 void OrderProcessing::extendPaymentDeadline(std::string_view actor, std::string_view orderId,
                                             std::string_view operationId) {
     const auto signature = command(CommandKind::ExtendPayment, actor, orderId);
@@ -223,6 +236,7 @@ void OrderProcessing::extendPaymentDeadline(std::string_view actor, std::string_
     recordOperation(change.operations(), operationId, signature);
     change.commit();
 }
+// Готовит новый расчёт доставки для заказа, который ещё ожидает оплаты.
 DeliveryTerms OrderProcessing::previewUnpaidDelivery(std::string_view actor,
                                                      std::string_view orderId,
                                                      const Address& destination,
@@ -258,6 +272,7 @@ void OrderProcessing::changeUnpaidDelivery(std::string_view actor, std::string_v
     recordOperation(change.operations(), operationId, signature);
     change.commit();
 }
+// Проверяет, какие позиции старого заказа можно добавить в новую корзину.
 std::vector<RepeatItem> OrderProcessing::repeatOrderPlan(std::string_view actor,
                                                          std::string_view orderId) const {
     const auto order = state_.orders_.order(orderId);

@@ -4,7 +4,10 @@
 #include <charconv>
 #include <numeric>
 
+// Общая проверка снимка связывает уже прочитанные части магазина.
+// Она проверяет ссылки и согласованность состояний перед заменой рабочего магазина.
 namespace shop::snapshot {
+// Вычисляет сумму товарного возврата для сверки документов.
 Money requestAmount(const ReturnRequest& request, const ReturnInspection& inspection,
                     const Order& purchase) {
     return std::accumulate(
@@ -18,6 +21,7 @@ Money requestAmount(const ReturnRequest& request, const ReturnInspection& inspec
                         detail::get(inspection.results(), line.sku()).acceptedQuantity()));
         });
 }
+// Проверяет, что счётчик выдаст ID после уже сохранённых документов.
 void checkCounter(std::string_view id, std::string_view prefix, std::int64_t next) {
     const auto expected = std::string(prefix) + "-";
     if (!id.starts_with(expected)) {
@@ -34,6 +38,7 @@ void checkCounter(std::string_view id, std::string_view prefix, std::int64_t nex
 
 namespace shop {
 using namespace snapshot;
+// Проверяет согласованность всех восстановленных частей магазина.
 void SnapshotCodec::validate(const StoreState& state) {
     require(state.nextSequence_ > 0, "Неположительный счётчик ID");
     validateCustomers(state);
@@ -84,6 +89,7 @@ void SnapshotCodec::validate(const StoreState& state) {
         checkCounter(id, "review", state.nextSequence_);
     }
 }
+// Проверяет ссылки и согласованность реестров покупателей.
 void SnapshotCodec::validateCustomers(const StoreState& state) {
     const auto count = state.customers_.size();
     require(state.addressBooks_.size() == count && state.wishlists_.size() == count &&
@@ -157,6 +163,7 @@ void SnapshotCodec::validateCustomers(const StoreState& state) {
         require(sum == account.qualifyingSpend(), "Неверный кеш общего оборота");
     }
 }
+// Сверяет заказы с резервами и документами исполнения.
 void SnapshotCodec::validateOrders(const StoreState& state) {
     require(state.inventory_.auditReservations(state.orders_).empty(),
             "Резервы склада не согласованы с заказами");

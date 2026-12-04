@@ -2,6 +2,7 @@
 #include <array>
 
 namespace shop::ui {
+// Показывает позиции и количества в корзине.
 void ConsoleApplication::showCart(const Cart& cart) {
     output_ << "Корзина " << cart.id() << ": " << cart.totalUnits() << " ед.\n";
     for (const auto& [sku, line] : cart.lines()) {
@@ -9,6 +10,7 @@ void ConsoleApplication::showCart(const Cart& cart) {
     }
     output_ << "Купон: " << cart.couponCode().value_or("-") << '\n';
 }
+// Выводит расчёт покупки перед подтверждением.
 void ConsoleApplication::showQuote(const PriceQuote& quote) {
     output_ << "Предложение для " << quote.customerId() << ", действительно до "
             << quote.validUntil() << '\n';
@@ -23,6 +25,7 @@ void ConsoleApplication::showQuote(const PriceQuote& quote) {
             << ", доставка: " << quote.deliveryFee().format()
             << ", ИТОГО: " << quote.total().format() << '\n';
 }
+// Показывает условия заказа и его текущее состояние.
 void ConsoleApplication::showOrder(const Order& order) {
     static constexpr std::array<std::string_view, 7> statuses{
         "AwaitingPayment", "Confirmed", "InFulfillment", "Shipped",

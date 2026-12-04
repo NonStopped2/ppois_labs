@@ -5,28 +5,36 @@
 #include "shop/common/Validation.hpp"
 #include <algorithm>
 
+// Wishlist хранит избранные товары покупателя.
+// При добавлении в корзину выбирается конкретный SKU, который проверяется по каталогу.
 namespace shop {
 
+// Создаёт пустой список избранного для указанного покупателя.
 Wishlist::Wishlist(std::string_view customerId)
     : customerId_(detail::text(customerId, "покупатель")) {}
+// Возвращает ID покупателя, которому принадлежит запись.
 const std::string& Wishlist::customerId() const noexcept {
     return customerId_;
 }
+// Возвращает ID товаров в избранном.
 const std::set<std::string>& Wishlist::productIds() const noexcept {
     return productIds_;
 }
 
+// Добавляет товар в избранное после проверки его доступности.
 void Wishlist::addProduct(const Product& product) {
     detail::check<CatalogRuleException>(product.status() == ProductStatus::Published,
                                         "В избранное добавляются опубликованные продукты");
     detail::check<DuplicateEntityException>(productIds_.insert(product.id()).second,
                                             "Продукт уже в избранном");
 }
+// Удаляет товар из избранного по идентификатору.
 void Wishlist::removeProduct(std::string_view productId) {
     detail::check<EntityNotFoundException>(productIds_.contains(std::string(productId)),
                                            "Продукта нет в избранном");
     productIds_.erase(std::string(productId));
 }
+// Удаляет архивные товары из списка избранного.
 std::size_t Wishlist::removeArchived(const ProductCatalog& catalog) {
     auto candidate = productIds_;
     for (const auto& id : productIds_) {

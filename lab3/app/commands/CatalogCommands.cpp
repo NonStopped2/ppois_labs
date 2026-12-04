@@ -2,8 +2,10 @@
 #include "InputError.hpp"
 #include <optional>
 
+// Команды каталога переводят текстовые параметры в вызовы модели товаров, цен и склада.
 namespace shop::ui {
 namespace {
+// Разбирает список пар имя=значение для характеристик.
 std::map<std::string, std::string> attributes(const std::vector<std::string>& tokens) {
     std::map<std::string, std::string> result;
     for (const auto& token : tokens) {
@@ -15,10 +17,12 @@ std::map<std::string, std::string> attributes(const std::vector<std::string>& to
     }
     return result;
 }
+// Преобразует обозначение корня в отсутствие родителя.
 std::optional<std::string> parentId(std::string id) {
     return id == "-" ? std::nullopt : std::optional(std::move(id));
 }
 } // namespace
+// Сопоставляет команду каталога, цен или склада с действием модели.
 void ConsoleApplication::catalogCommands(std::string_view command, Arguments& args) {
     const auto action = args.take("действие");
     if (command == "catalog") {
