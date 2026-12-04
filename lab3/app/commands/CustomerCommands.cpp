@@ -2,7 +2,9 @@
 #include "InputError.hpp"
 #include "shop/application/Checkout.hpp"
 
+// Команды покупателя направляют операции с контактами, адресами, корзиной и избранным.
 namespace shop::ui {
+// Обрабатывает команды покупателя, адресов и избранного.
 void ConsoleApplication::customerCommands(std::string_view command, Arguments& args) {
     const auto action = args.take("действие");
     if (command == "customer") {
@@ -65,6 +67,7 @@ void ConsoleApplication::customerCommands(std::string_view command, Arguments& a
     }
     output_ << "Готово\n";
 }
+// Применяет команды к корзине выбранного покупателя.
 void ConsoleApplication::cartCommands(std::string_view command, Arguments& args) {
     const auto customer = actor();
     const auto action = args.take("действие");

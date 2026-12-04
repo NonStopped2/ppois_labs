@@ -6,26 +6,33 @@
 #include "shop/application/ReturnProcessing.hpp"
 #include "shop/common/ShopException.hpp"
 
+// ConsoleApplication разбирает команды сеанса и направляет их в нужную подсистему.
+// Выбранная роль и предпросмотр относятся к сеансу; StoreState хранит данные магазина.
 namespace shop::ui {
 ConsoleApplication::ConsoleApplication(StoreState state, std::ostream& output)
     : state_(std::move(state)), output_(output) {}
+// Даёт тестам и приложению доступ к состоянию сеанса для чтения.
 const StoreState& ConsoleApplication::state() const noexcept {
     return state_;
 }
+// Возвращает число ошибок, накопленных при выполнении команд.
 std::size_t ConsoleApplication::errorCount() const noexcept {
     return errorCount_;
 }
+// Отклоняет операторское действие в сеансе покупателя.
 void ConsoleApplication::requireOperator() const {
     if (!customerId_.empty()) {
         throw InputError("Нужен режим оператора: as operator");
     }
 }
+// Возвращает текущего покупателя или требует сначала выбрать его.
 const std::string& ConsoleApplication::actor() const {
     if (customerId_.empty()) {
         throw InputError("Выберите покупателя: as customer ID");
     }
     return customerId_;
 }
+// Подставляет адрес, который покупатель выбрал для доставки.
 Address ConsoleApplication::selectedAddress(std::string_view label) const {
     const auto book = state_.addresses(actor());
     if (label != "-") {
@@ -36,6 +43,7 @@ Address ConsoleApplication::selectedAddress(std::string_view label) const {
     }
     return book.address(*book.defaultAddressId());
 }
+// Разбирает одну строку и передаёт вызов обработчику выбранной команды.
 bool ConsoleApplication::execute(std::string_view line) {
     try {
         const auto tokens = InputReader::tokenize(line);
@@ -131,6 +139,7 @@ bool ConsoleApplication::execute(std::string_view line) {
     }
     return true;
 }
+// Читает команды и обрабатывает ошибки на уровне сеанса.
 void ConsoleApplication::run(std::istream& input, bool prompts) {
     if (prompts) {
         output_ << "Интернет-магазин. help — справка, quit — выход.\n";

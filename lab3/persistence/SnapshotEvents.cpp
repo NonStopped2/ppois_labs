@@ -1,6 +1,8 @@
 #include "SnapshotJson.hpp"
 
+// Кодирование событий сохраняет вид события, время, ссылки и типизированные данные истории.
 namespace shop::snapshot {
+// Записывает поля OrderEvent в представление снимка.
 Json value(const OrderEvent& item) {
     Json payload = nullptr;
     if (const auto* initial = std::get_if<InitialOrderTerms>(&item.payload())) {
@@ -17,6 +19,7 @@ Json value(const OrderEvent& item) {
             {"operation_id", item.operationId()}, {"related_entity_id", item.relatedEntityId()},
             {"description", item.description()},  {"payload", payload}};
 }
+// Восстанавливает событие с данными его конкретного вида.
 OrderEvent event(const Json& data) {
     object(data);
     const auto kind = enumeration(data.at("kind"), OrderEventKind::ReturnCompleted);

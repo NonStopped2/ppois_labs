@@ -1,8 +1,10 @@
 #include "SnapshotCodec.hpp"
 #include "SnapshotJson.hpp"
 
+// Платёжный снимок хранит попытки, оплаты, возвраты и индекс повторов.
 namespace shop {
 using namespace snapshot;
+// Записывает попытки, платежи, возмещения и индекс операций.
 Json SnapshotCodec::writePayments(const PaymentBook& payments) {
     return {
         {"attempts", arrayOf(payments.attempts(),
@@ -41,6 +43,7 @@ Json SnapshotCodec::writePayments(const PaymentBook& payments) {
              return Json{{"id", pair.first}, {"operation", paymentOperationValue(pair.second)}};
          })}};
 }
+// Восстанавливает попытки, денежные документы и связи платёжного журнала.
 PaymentBook SnapshotCodec::readPayments(const Json& data) {
     object(data);
     PaymentBook result;

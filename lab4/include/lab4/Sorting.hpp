@@ -7,9 +7,12 @@
 #include <utility>
 #include <vector>
 
+// Обе сортировки работают с диапазоном [first, last) и компаратором.
+// Cocktail обменивает соседей, Strand вычисляет порядок позиций и затем переставляет значения.
 namespace lab4 {
 namespace detail {
 
+// Проводит проход вправо и сообщает, понадобились ли обмены.
 template <class Iterator, class Compare>
 bool moveLargestRight(Iterator left, Iterator right, Compare& compare) {
     bool swapped = false;
@@ -23,6 +26,7 @@ bool moveLargestRight(Iterator left, Iterator right, Compare& compare) {
     return swapped;
 }
 
+// Проводит обратный проход, сдвигающий минимум к левой границе.
 template <class Iterator, class Compare>
 bool moveSmallestLeft(Iterator left, Iterator right, Compare& compare) {
     bool swapped = false;
@@ -36,6 +40,7 @@ bool moveSmallestLeft(Iterator left, Iterator right, Compare& compare) {
     return swapped;
 }
 
+// Вынимает из списка позиций одну неубывающую подпоследовательность.
 template <class Compare>
 std::list<std::size_t> takeStrand(std::list<std::size_t>& remaining, Compare& compare) {
     std::list<std::size_t> strand;
@@ -50,6 +55,7 @@ std::list<std::size_t> takeStrand(std::list<std::size_t>& remaining, Compare& co
     return strand;
 }
 
+// Переводит порядок исходных позиций в назначения и выполняет перестановку обменами.
 template <class Iterator>
 void applyOrder(const std::vector<Iterator>& positions, const std::list<std::size_t>& order) {
     std::vector<std::size_t> destinations(positions.size());
@@ -70,7 +76,7 @@ void applyOrder(const std::vector<Iterator>& positions, const std::list<std::siz
 
 } // namespace detail
 
-/// Stably sort a mutable bidirectional range by swapping adjacent elements.
+/// Cocktail сужает диапазон после каждого прохода, перемещая крайний элемент на своё место.
 template <std::bidirectional_iterator Iterator, class Compare = std::less<>>
     requires std::indirect_strict_weak_order<Compare, Iterator> &&
              std::indirectly_swappable<Iterator>
@@ -91,7 +97,7 @@ void cocktailSort(Iterator first, Iterator last, Compare compare = {}) {
     }
 }
 
-/// Stably sort a mutable forward range by extracting and merging sorted strands.
+/// Strand сливает упорядоченные подпоследовательности позиций и переставляет элементы по итогу.
 template <std::forward_iterator Iterator, class Compare = std::less<>>
     requires std::indirect_strict_weak_order<Compare, Iterator> &&
              std::indirectly_swappable<Iterator>

@@ -3,9 +3,11 @@
 #include "shop/common/Lookup.hpp"
 #include "shop/common/Validation.hpp"
 
+// Проверка журнала сверяет параметры и результаты операций с восстановленными документами.
 namespace shop {
 using namespace snapshot;
 namespace {
+// Ищет связанное событие заказа для проверки записи журнала.
 const OrderEvent& matchingEvent(const Order& order, OrderEventKind kind,
                                 const std::string& operation) {
     const auto found =
@@ -16,19 +18,23 @@ const OrderEvent& matchingEvent(const Order& order, OrderEventKind kind,
             "Команда не соответствует событию заказа: " + operation);
     return *found;
 }
+// Проверяет число текстовых и числовых параметров сохранённой команды.
 void shape(const CommandSignature& command, std::size_t texts, std::size_t numbers) {
     require(command.texts.size() == texts && command.numbers.size() == numbers,
             "Неверный состав параметров сохранённой команды");
 }
+// Проверяет, что команда без возвращаемого значения сохранила пустой результат.
 void emptyResult(const OperationResult& result) {
     require(std::holds_alternative<std::monostate>(result), "Лишний результат команды");
 }
+// Извлекает строковый результат команды для сверки.
 const std::string& stringResult(const OperationResult& result) {
     const auto* saved = std::get_if<std::string>(&result);
     require(saved, "Неверный тип результата команды");
     return *saved;
 }
 } // namespace
+// Сверяет записанные команды, результаты и документы магазина.
 void SnapshotCodec::validateOperations(const StoreState& state) {
     std::set<std::string> placedOrders;
     std::set<std::string> openedReturns;

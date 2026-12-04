@@ -5,7 +5,9 @@
 #include <fstream>
 #include <sstream>
 
+// При запуске выбирается режим работы и при необходимости загружается снимок.
 namespace shop::ui {
+// Выбирает режим, начальное состояние и источник команд.
 int runProgram(const std::vector<std::string>& arguments, std::istream& input, std::ostream& output,
                std::ostream& errors) {
     try {

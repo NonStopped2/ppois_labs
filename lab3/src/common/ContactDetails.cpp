@@ -1,8 +1,11 @@
 #include "shop/common/ContactDetails.hpp"
 #include "shop/common/Validation.hpp"
 
+// ContactDetails проверяет и нормализует контакты покупателя.
+// Customer хранит карточку целиком; формат телефона приводится к одному виду при создании.
 namespace shop {
 namespace {
+// Убирает разделители и проверяет число цифр, сохраняя ведущий плюс.
 std::string normalizePhone(const std::string& value) {
     std::string result;
     for (const char ch : value) {
@@ -18,6 +21,7 @@ std::string normalizePhone(const std::string& value) {
 }
 } // namespace
 
+// Проверяет контактные поля и приводит телефон к единому виду.
 ContactDetails::ContactDetails(std::string_view fullName, std::string_view email,
                                std::string_view phone)
     : fullName_(detail::text(fullName, "имя")), email_(detail::text(email, "email")),
@@ -29,12 +33,15 @@ ContactDetails::ContactDetails(std::string_view fullName, std::string_view email
                     "Некорректный email");
 }
 
+// Возвращает имя из контактной карточки.
 const std::string& ContactDetails::fullName() const noexcept {
     return fullName_;
 }
+// Возвращает почту в сохранённой контактной карточке.
 const std::string& ContactDetails::email() const noexcept {
     return email_;
 }
+// Возвращает нормализованный телефон.
 const std::string& ContactDetails::phone() const noexcept {
     return phone_;
 }

@@ -7,8 +7,11 @@
 #include <iterator>
 #include <set>
 
+// ProductCatalog владеет деревом категорий, товарами и индексом SKU.
+// Перенос и объединение меняют несколько записей; копия защищает каталог при поздней ошибке.
 namespace shop {
 
+// Проверяет, свободно ли имя среди активных узлов с тем же родителем.
 void ProductCatalog::checkSiblingName(const Category& node,
                                       const std::optional<std::string>& parentId) const {
     for (const auto& [id, existing] : categories_) {
@@ -19,6 +22,7 @@ void ProductCatalog::checkSiblingName(const Category& node,
     }
 }
 
+// Добавляет категорию после проверки её ID, родителя и имени среди соседей.
 void ProductCatalog::addCategory(const Category& node) {
     detail::check<DuplicateEntityException>(!categories_.contains(node.id()),
                                             "Повторный ID категории");
@@ -32,6 +36,7 @@ void ProductCatalog::addCategory(const Category& node) {
     revision_ = nextRevision;
 }
 
+// Каталог проверяет уникальность SKU среди всех товаров и обновляет индекс вместе с товаром.
 void ProductCatalog::addProduct(const Product& item) {
     detail::check<DuplicateEntityException>(!products_.contains(item.id()),
                                             "Повторный ID продукта");
@@ -50,6 +55,7 @@ void ProductCatalog::addProduct(const Product& item) {
     revision_ = nextRevision;
 }
 
+// Подменяет запись товара после подготовки следующей ревизии каталога.
 void ProductCatalog::replaceProduct(Product candidate) {
     const auto nextRevision = detail::addNonnegative(revision_, 1);
     auto candidateProducts = products_;
@@ -58,6 +64,7 @@ void ProductCatalog::replaceProduct(Product candidate) {
     revision_ = nextRevision;
 }
 
+// Добавляет вариант товара с проверкой его схемы или уникальности SKU в каталоге.
 void ProductCatalog::addVariant(std::string_view productId, const ProductVariant& option) {
     auto candidate = product(productId);
     candidate.addVariant(option);
@@ -68,6 +75,7 @@ void ProductCatalog::addVariant(std::string_view productId, const ProductVariant
     skuIndex_.swap(index);
 }
 
+// Публикует товар в действующей категории после проверки его вариантов.
 void ProductCatalog::publish(std::string_view productId) {
     auto candidate = product(productId);
     detail::check<CatalogRuleException>(!category(candidate.categoryId()).archived(),
@@ -75,12 +83,14 @@ void ProductCatalog::publish(std::string_view productId) {
     candidate.publish();
     replaceProduct(std::move(candidate));
 }
+// Проверяет новую схему на существующих вариантах перед её заменой.
 void ProductCatalog::replaceAttributeSchema(std::string_view productId,
                                             std::vector<ProductAttribute> schema) {
     auto candidate = product(productId);
     candidate.replaceAttributeSchema(std::move(schema));
     replaceProduct(std::move(candidate));
 }
+// Снимает товар с продажи, сохраняя его запись в каталоге.
 void ProductCatalog::archiveProduct(std::string_view productId) {
     auto candidate = product(productId);
     candidate.archive();
@@ -95,6 +105,7 @@ void ProductCatalog::restoreProductDraft(std::string_view productId) {
     replaceProduct(std::move(candidate));
 }
 
+// Включает или выключает продажу SKU через владеющий им товар.
 void ProductCatalog::setVariantAvailability(std::string_view sku, bool enabled) {
     auto candidate = productForSku(sku);
     detail::check<CatalogRuleException>(candidate.status_ != ProductStatus::Archived,
@@ -110,6 +121,7 @@ void ProductCatalog::setVariantAvailability(std::string_view sku, bool enabled) 
     replaceProduct(std::move(candidate));
 }
 
+// Идёт по цепочке родителей, чтобы проверить принадлежность к ветке дерева.
 bool ProductCatalog::isInCategory(std::string_view categoryId, std::string_view ancestorId) const {
     detail::get(categories_, ancestorId);
     auto current = category(categoryId);
@@ -119,6 +131,7 @@ bool ProductCatalog::isInCategory(std::string_view categoryId, std::string_view 
     return current.id() == ancestorId;
 }
 
+// Перенос под собственного потомка замкнул бы цепочку родителей в цикл.
 void ProductCatalog::moveCategory(std::string_view categoryId,
                                   std::optional<std::string> parentId) {
     auto candidate = category(categoryId);
@@ -240,27 +253,34 @@ ProductCatalog::findCompatibleVariants(std::string_view productId,
                  });
     return result;
 }
+// Находит товар в каталоге по ID.
 Product ProductCatalog::product(std::string_view id) const {
     return detail::get(products_, id);
 }
+// Находит владельца SKU по индексу каталога.
 Product ProductCatalog::productForSku(std::string_view sku) const {
     return product(detail::get(skuIndex_, sku));
 }
+// Находит конкретный вариант по артикулу.
 ProductVariant ProductCatalog::variant(std::string_view sku) const {
     const auto value = productForSku(sku);
     const auto found = std::find_if(value.variants().begin(), value.variants().end(),
                                     [sku](const auto& variant) { return variant.sku() == sku; });
     return *found;
 }
+// Находит категорию в дереве по ID.
 Category ProductCatalog::category(std::string_view id) const {
     return detail::get(categories_, id);
 }
+// Возвращает версию данных для обнаружения изменений.
 std::int64_t ProductCatalog::revision() const noexcept {
     return revision_;
 }
+// Возвращает дерево категорий для чтения.
 const std::map<std::string, Category>& ProductCatalog::categories() const noexcept {
     return categories_;
 }
+// Возвращает товары каталога для чтения.
 const std::map<std::string, Product>& ProductCatalog::products() const noexcept {
     return products_;
 }

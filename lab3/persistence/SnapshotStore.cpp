@@ -10,13 +10,19 @@
 #include <type_traits>
 #include <unistd.h>
 
+// SnapshotStore отвечает за файл, а преобразование состояния делегирует SnapshotCodec.
+// Запись заменяет готовый файл, загрузка заменяет проверенное состояние магазина.
 namespace shop {
 namespace {
+// Добавляет к описанию файловой операции системную причину сбоя.
 std::string ioError(std::string_view operation) {
     return std::string(operation) + ": " + std::strerror(errno);
 }
+// PendingFile владеет временным файлом до завершения записи и переименования.
+// При выходе по ошибке закрывает дескриптор и удаляет незавершённый снимок.
 class PendingFile {
   public:
+    // Открывает уникальный файл рядом с будущим снимком, чтобы заменить его одним rename.
     explicit PendingFile(const std::filesystem::path& destination) {
         static std::atomic<std::uint64_t> sequence{0};
         const auto time = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -34,8 +40,11 @@ class PendingFile {
         }
         throw SnapshotException("Не удалось выбрать уникальное имя временного снимка");
     }
+    // Единственный владелец закрывает дескриптор и отвечает за удаление файла.
     PendingFile(const PendingFile&) = delete;
+    // Присваивание могло бы передать уже открытый дескриптор второму владельцу.
     PendingFile& operator=(const PendingFile&) = delete;
+    // Убирает временный файл, пока его имя ещё не стало именем итогового снимка.
     ~PendingFile() {
         if (descriptor_ >= 0) {
             ::close(descriptor_);
@@ -45,6 +54,7 @@ class PendingFile {
             std::filesystem::remove(path_, ignored);
         }
     }
+    // Продолжает после частичной записи и проверяет закрытие до публикации файла.
     void write(std::string_view document) {
         std::size_t offset = 0;
         while (offset < document.size()) {
@@ -64,6 +74,7 @@ class PendingFile {
             throw SnapshotException(ioError("Ошибка закрытия временного снимка"));
         }
     }
+    // Подменяет снимок переименованием полностью записанного файла.
     void commit(const std::filesystem::path& destination) {
         std::error_code error;
         std::filesystem::rename(path_, destination, error);
@@ -78,6 +89,7 @@ class PendingFile {
     int descriptor_ = -1;
     bool committed_ = false;
 };
+// Проверяет размер и чтение всего файла до передачи JSON-парсеру.
 std::string readDocument(const std::filesystem::path& source) {
     std::ifstream input(source, std::ios::binary | std::ios::ate);
     if (!input) {
@@ -98,15 +110,19 @@ std::string readDocument(const std::filesystem::path& source) {
     return result;
 }
 } // namespace
+// Кодирует снимок и заменяет файл после успешной записи.
 void SnapshotStore::save(const std::filesystem::path& destination, const StoreState& state) {
     snapshot::require(!destination.empty() && !destination.filename().empty(),
                       "Не задано имя файла снимка");
     const auto document = SnapshotCodec::encode(state);
+    // Пишем рядом с целью, чтобы заменить прежний снимок одним переименованием.
     PendingFile temporary(destination);
     temporary.write(document);
     temporary.commit(destination);
 }
+// Заменяет рабочее состояние только после успешного восстановления снимка.
 void SnapshotStore::load(const std::filesystem::path& source, StoreState& state) {
+    // Ошибка чтения или проверки произойдёт до обмена с рабочим состоянием.
     auto candidate = SnapshotCodec::decode(readDocument(source));
     static_assert(std::is_nothrow_swappable_v<StoreState>);
     using std::swap;

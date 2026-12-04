@@ -1,7 +1,10 @@
 #include "shop/orders/OrderEvent.hpp"
 #include "shop/common/Validation.hpp"
 
+// OrderEvent фиксирует факт в истории заказа и связывает его с командой или документом.
+// История хранит начальные условия и изменения адреса, доставки и срока оплаты.
 namespace shop {
+// Сверяет вид события с типом данных, которые он обязан хранить.
 OrderEvent::OrderEvent(Timestamp timestamp, OrderEventKind kind, std::string_view operationId,
                        std::string_view relatedEntityId, std::string_view description,
                        OrderEventPayload payload)
@@ -33,21 +36,27 @@ OrderEvent::OrderEvent(Timestamp timestamp, OrderEventKind kind, std::string_vie
                         "Некорректная смена доставки");
     }
 }
+// Возвращает учебное время события.
 Timestamp OrderEvent::timestamp() const noexcept {
     return timestamp_;
 }
+// Возвращает вид, по которому выбираются правила обработки.
 OrderEventKind OrderEvent::kind() const noexcept {
     return kind_;
 }
+// Возвращает ключ операции для связи с журналом повторов.
 const std::string& OrderEvent::operationId() const noexcept {
     return operationId_;
 }
+// Возвращает связанный документ, указанный в событии.
 const std::string& OrderEvent::relatedEntityId() const noexcept {
     return relatedEntityId_;
 }
+// Возвращает описание для отображения и поиска.
 const std::string& OrderEvent::description() const noexcept {
     return description_;
 }
+// Возвращает структурированные данные для конкретного вида события.
 const OrderEventPayload& OrderEvent::payload() const noexcept {
     return payload_;
 }

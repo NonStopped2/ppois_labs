@@ -8,19 +8,24 @@
 #include <numeric>
 #include <set>
 
+// PricingPolicy рассчитывает предложение по корзине, каталогу, ценам, скидкам и доставке.
+// Выгода сравнивается по итоговой сумме; распределение по строкам сохраняет копейки скидки.
 namespace shop {
 namespace {
+// Суммирует цены строк до скидки для расчёта предложения.
 Money sumGross(const std::vector<QuoteLine>& lines) {
     return std::accumulate(lines.begin(), lines.end(), Money{}, [](Money sum, const auto& line) {
         return sum.checkedAdd(line.allocation().grossTotal());
     });
 }
+// Готовит индексы всех строк для скидки на всю корзину.
 std::vector<std::size_t> allLines(const std::vector<QuoteLine>& lines) {
     std::vector<std::size_t> indices(lines.size());
     std::iota(indices.begin(), indices.end(), std::size_t{0});
     return indices;
 }
 } // namespace
+// Задаёт срок расчёта, предел корзины и приоритет скидок с одинаковым итогом.
 PricingPolicy::PricingPolicy(std::int64_t quoteLifetime, std::int64_t maximumCartUnits,
                              bool preferLoyaltyOnTie)
     : quoteLifetime_(quoteLifetime), maximumCartUnits_(maximumCartUnits),
@@ -28,12 +33,15 @@ PricingPolicy::PricingPolicy(std::int64_t quoteLifetime, std::int64_t maximumCar
     detail::require(quoteLifetime > 0 && maximumCartUnits > 0,
                     "Некорректные пределы расчёта корзины");
 }
+// Возвращает длительность действия расчёта.
 std::int64_t PricingPolicy::quoteLifetime() const noexcept {
     return quoteLifetime_;
 }
+// Возвращает максимальное количество единиц в корзине.
 std::int64_t PricingPolicy::maximumCartUnits() const noexcept {
     return maximumCartUnits_;
 }
+// Возвращает настройку приоритета лояльности при равной итоговой цене.
 bool PricingPolicy::preferLoyaltyOnTie() const noexcept {
     return preferLoyaltyOnTie_;
 }
@@ -76,6 +84,7 @@ std::vector<Money> PricingPolicy::allocateDiscount(const std::vector<QuoteLine>&
     return result;
 }
 
+// Сравниваем, сколько покупатель заплатит всего, включая доставку.
 PriceQuote PricingPolicy::selectDiscount(const std::vector<PriceQuote>& candidates) const {
     detail::check<CartRuleException>(!candidates.empty(),
                                      "Нет допустимого положительного итога заказа");

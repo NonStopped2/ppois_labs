@@ -6,7 +6,10 @@
 #include "shop/pricing/PriceList.hpp"
 #include <algorithm>
 
+// Сравнение каталога выравнивает характеристики выбранных товаров.
+// Ценовой диапазон учитывает только варианты, включённые в продажу у опубликованного товара.
 namespace shop {
+// Собирает колонки товаров и определяет, сопоставимы ли их характеристики.
 ProductComparison ProductCatalog::compareProducts(const std::vector<std::string>& productIds,
                                                   const PriceList& prices,
                                                   const Inventory& inventory) const {

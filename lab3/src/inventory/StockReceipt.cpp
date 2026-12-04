@@ -2,31 +2,41 @@
 #include "shop/common/Validation.hpp"
 #include <map>
 #include <numeric>
+// StockReceipt объединяет позиции поставки в один приходный документ.
+// Inventory проводит его по складу и учитывает ID среди проведённых документов.
 namespace shop {
+// Создаёт черновик прихода, привязанный к поставщику и складу.
 StockReceipt::StockReceipt(std::string_view id, std::string_view supplierReference,
                            std::string_view warehouseId)
     : id_(detail::text(id, "приход")),
       supplierReference_(detail::text(supplierReference, "поставщик")),
       warehouseId_(detail::text(warehouseId, "склад")) {}
+// Возвращает идентификатор объекта.
 const std::string& StockReceipt::id() const noexcept {
     return id_;
 }
+// Возвращает ссылку на документ поставщика.
 const std::string& StockReceipt::supplierReference() const noexcept {
     return supplierReference_;
 }
+// Возвращает ID склада, на котором учитывается товар.
 const std::string& StockReceipt::warehouseId() const noexcept {
     return warehouseId_;
 }
+// Возвращает позиции документа для чтения.
 const std::vector<ReceiptLine>& StockReceipt::lines() const noexcept {
     return lines_;
 }
+// Возвращает текущий этап обработки объекта.
 ReceiptStatus StockReceipt::status() const noexcept {
     return status_;
 }
+// Добавляет проверенную позицию в приход до его проведения.
 void StockReceipt::addLine(const ReceiptLine& line) {
     detail::require(status_ == ReceiptStatus::Draft, "Проведённый приход неизменяем");
     lines_.push_back(line);
 }
+// Объединяет совместимые строки прихода с одинаковым SKU.
 void StockReceipt::mergeDuplicateSku() {
     detail::require(status_ == ReceiptStatus::Draft, "Проведённый приход неизменяем");
     std::map<std::pair<std::string, std::string>, ReceiptLine> merged;
@@ -49,6 +59,7 @@ void StockReceipt::mergeDuplicateSku() {
     }
     lines_.swap(result);
 }
+// Проверяет готовность приходного документа к проведению на складе.
 Money StockReceipt::validateForPosting() const {
     detail::require(status_ == ReceiptStatus::Draft && !lines_.empty(),
                     "Требуется непустой черновик прихода");
@@ -56,6 +67,7 @@ Money StockReceipt::validateForPosting() const {
         return sum.checkedAdd(line.total());
     });
 }
+// Сверяет содержимое поставки при повторе её проведения.
 bool StockReceipt::sameDocument(const StockReceipt& other) const {
     return id_ == other.id_ && supplierReference_ == other.supplierReference_ &&
            warehouseId_ == other.warehouseId_ && lines_ == other.lines_;

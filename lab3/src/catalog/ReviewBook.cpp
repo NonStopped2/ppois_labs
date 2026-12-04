@@ -5,7 +5,10 @@
 #include "shop/common/Validation.hpp"
 #include <algorithm>
 
+// ReviewBook хранит отзывы и проверяет, что отзыв опирается на полученный заказ.
+// Список и рейтинг учитывают видимость после модерации.
 namespace shop {
+// Возвращает сумму и число оценок для точного среднего, если есть отзывы.
 std::optional<std::pair<std::int64_t, std::int64_t>> RatingSummary::average() const {
     return count == 0 ? std::nullopt : std::optional(std::make_pair(totalScore, count));
 }
@@ -47,6 +50,7 @@ void ReviewBook::addVerifiedReview(std::string_view id, const Customer& customer
     purchaseReviewIndex_.swap(index);
     revision_ = nextRevision;
 }
+// Сохраняет изменённый отзыв и обновляет ревизию реестра.
 void ReviewBook::replace(ProductReview candidate) {
     const auto nextRevision = detail::addNonnegative(revision_, 1);
     auto values = reviews_;
@@ -54,12 +58,14 @@ void ReviewBook::replace(ProductReview candidate) {
     reviews_.swap(values);
     revision_ = nextRevision;
 }
+// Проверяет автора и сохраняет отредактированный отзыв.
 void ReviewBook::edit(std::string_view id, std::string_view actor, int rating,
                       std::string_view text) {
     auto candidate = review(id);
     candidate.edit(actor, rating, text);
     replace(std::move(candidate));
 }
+// Применяет решение о публикации или скрытии отзыва.
 void ReviewBook::moderate(std::string_view id, bool publish, std::string_view reason) {
     auto candidate = review(id);
     if (publish) {
@@ -71,11 +77,13 @@ void ReviewBook::moderate(std::string_view id, bool publish, std::string_view re
     }
     replace(std::move(candidate));
 }
+// Учитывает голос покупателя по правилам реестра отзывов.
 void ReviewBook::voteHelpful(std::string_view id, const Customer& voter) {
     auto candidate = review(id);
     candidate.voteHelpful(voter);
     replace(std::move(candidate));
 }
+// Считает оценки только среди видимых отзывов выбранного товара.
 RatingSummary ReviewBook::ratingSummary(std::string_view productId) const {
     RatingSummary result;
     for (const auto& [id, entry] : reviews_) {
@@ -88,6 +96,7 @@ RatingSummary ReviewBook::ratingSummary(std::string_view productId) const {
     }
     return result;
 }
+// Отбирает видимые отзывы товара и упорядочивает их для выдачи.
 std::vector<ProductReview> ReviewBook::verifiedReviewsFor(std::string_view productId,
                                                           ReviewSort sort, std::size_t offset,
                                                           std::size_t limit) const {
@@ -120,12 +129,15 @@ std::vector<ProductReview> ReviewBook::verifiedReviewsFor(std::string_view produ
     const auto first = result.begin() + static_cast<std::ptrdiff_t>(offset);
     return {first, first + static_cast<std::ptrdiff_t>(count)};
 }
+// Находит отдельный отзыв по идентификатору.
 ProductReview ReviewBook::review(std::string_view id) const {
     return detail::get(reviews_, id);
 }
+// Возвращает реестр отзывов для чтения.
 const std::map<std::string, ProductReview>& ReviewBook::reviews() const noexcept {
     return reviews_;
 }
+// Возвращает версию данных для обнаружения изменений.
 std::int64_t ReviewBook::revision() const noexcept {
     return revision_;
 }

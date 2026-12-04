@@ -2,9 +2,12 @@
 #include "SnapshotJson.hpp"
 #include "shop/common/Validation.hpp"
 
+// Чтение каталога, цен и купонов восстанавливает объекты из JSON через их правила.
+// Индексы собираются при восстановлении, идентификаторы проверяются на уникальность.
 namespace shop {
 using namespace snapshot;
 
+// Восстанавливает дерево и товары, проверяя связи и уникальность SKU.
 ProductCatalog SnapshotCodec::readCatalog(const Json& data) {
     object(data);
     ProductCatalog result;
@@ -81,6 +84,7 @@ ProductCatalog SnapshotCodec::readCatalog(const Json& data) {
     result.revision_ = revision;
     return result;
 }
+// Восстанавливает записи цен и ревизию прайс-листа.
 PriceList SnapshotCodec::readPrices(const Json& data) {
     object(data);
     PriceList result(Money(integer(data.at("minimum_unit_price"))));
@@ -98,6 +102,7 @@ PriceList SnapshotCodec::readPrices(const Json& data) {
     }
     return result;
 }
+// Восстанавливает коды, удержанные и подтверждённые использования.
 CouponBook SnapshotCodec::readCoupons(const Json& data) {
     object(data);
     CouponBook result;

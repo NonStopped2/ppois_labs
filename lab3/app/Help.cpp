@@ -1,6 +1,7 @@
 #include "ConsoleApplication.hpp"
 
 namespace shop::ui {
+// Возвращает синтаксис команд, доступных покупателю и оператору.
 std::string ConsoleApplication::help() {
     return R"(Интернет-магазин: команды, строки с пробелами — в двойных кавычках.
 Деньги — целые копейки BYN. Проценты — bps (10000 = 100%).

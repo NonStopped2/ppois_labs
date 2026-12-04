@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+// Консоль разбирает текстовые команды и вызывает граф или сортировку.
+// Состояние сеанса хранит один граф; команды сортировки работают с отдельными диапазонами.
 namespace lab4 {
 namespace {
 
@@ -51,6 +53,7 @@ Graph
   quit
 )";
 
+// Отклоняет лишний аргумент после ожидаемых параметров.
 void expectEnd(Input& input) {
     std::string extra;
     if (input >> extra) {
@@ -58,6 +61,7 @@ void expectEnd(Input& input) {
     }
 }
 
+// Читает обязательный токен и называет отсутствующий параметр в ошибке.
 std::string readToken(Input& input, std::string_view field) {
     std::string token;
     if (!(input >> token)) {
@@ -66,6 +70,7 @@ std::string readToken(Input& input, std::string_view field) {
     return token;
 }
 
+// Проверяет числовой токен целиком, включая выход за диапазон.
 template <class Number> Number parseNumber(std::string_view token, std::string_view field) {
     Number value{};
     const auto* end = token.data() + token.size();
@@ -76,12 +81,14 @@ template <class Number> Number parseNumber(std::string_view token, std::string_v
     return value;
 }
 
+// Читает ID вершины как неотрицательное целое нужного типа.
 Id readId(Input& input) {
     return parseNumber<Id>(readToken(input, "vertex ID"), "vertex ID");
 }
 
 enum class Sort { cocktail, strand };
 
+// Преобразует имя алгоритма в значение, по которому выбирается сортировка.
 Sort readSort(Input& input) {
     const auto name = readToken(input, "cocktail or strand");
     if (name == "cocktail") {
@@ -93,6 +100,7 @@ Sort readSort(Input& input) {
     throw std::invalid_argument("expected cocktail or strand");
 }
 
+// Вызывает выбранную сортировку с теми же итераторами и компаратором.
 void sortRange(Sort algorithm, auto first, auto last, auto compare) {
     if (algorithm == Sort::cocktail) {
         cocktailSort(first, last, compare);
@@ -101,18 +109,22 @@ void sortRange(Sort algorithm, auto first, auto last, auto compare) {
     }
 }
 
+// Печатает пару концов дуги в порядке её направления.
 void printValue(Output& out, const Graph::edge_type& edge) {
     out << edge.first << " -> " << edge.second;
 }
 
+// Показывает имя и приоритет задачи для сравнения порядка.
 void printValue(Output& out, const Task& task) {
     out << task.name() << " (" << task.priority() << ')';
 }
 
+// Выводит обычное значение по правилам потока.
 void printValue(Output& out, const auto& value) {
     out << value;
 }
 
+// Печатает метку и все значения диапазона в порядке обхода.
 void printRange(Output& out, std::string_view label, auto&& range) {
     out << label << ':';
     for (const auto& value : range) {
@@ -122,6 +134,7 @@ void printRange(Output& out, std::string_view label, auto&& range) {
     out << '\n';
 }
 
+// Читает числа в вектор и показывает порядок до и после сортировки.
 void sortNumbers(const Graph&, Input& input, Output& out) {
     const auto algorithm = readSort(input);
     std::vector<int> numbers;
@@ -133,6 +146,7 @@ void sortNumbers(const Graph&, Input& input, Output& out) {
     printRange(out, "After", numbers);
 }
 
+// Сортирует массив задач по приоритету и показывает порядок равных ключей.
 void sortTasks(const Graph&, Input& input, Output& out) {
     const auto algorithm = readSort(input);
     expectEnd(input);
@@ -144,6 +158,7 @@ void sortTasks(const Graph&, Input& input, Output& out) {
     printRange(out, "After", tasks);
 }
 
+// Добавляет в пустой граф три вершины и дуги для примеров обхода и степеней.
 void demo(Graph& graph, Input& input, Output& out) {
     expectEnd(input);
     if (!graph.empty()) {
@@ -158,6 +173,7 @@ void demo(Graph& graph, Input& input, Output& out) {
     out << graph;
 }
 
+// Читает значение вершины и выводит выданный графом ID.
 void addVertex(Graph& graph, Input& input, Output& out) {
     std::string name;
     if (!std::getline(input >> std::ws, name)) {
@@ -167,12 +183,14 @@ void addVertex(Graph& graph, Input& input, Output& out) {
     out << "Vertex " << id << '\n';
 }
 
+// Показывает значение, найденное по ID.
 void getVertex(const Graph& graph, Input& input, Output& out) {
     const auto id = readId(input);
     expectEnd(input);
     out << graph.value(id) << '\n';
 }
 
+// Удаляет указанную вершину через API графа.
 void removeVertex(Graph& graph, Input& input, Output& out) {
     const auto id = readId(input);
     expectEnd(input);
@@ -180,12 +198,14 @@ void removeVertex(Graph& graph, Input& input, Output& out) {
     out << "OK\n";
 }
 
+// Показывает, известен ли графу введённый ID.
 void hasVertex(const Graph& graph, Input& input, Output& out) {
     const auto id = readId(input);
     expectEnd(input);
     out << (graph.containsVertex(id) ? "yes" : "no") << '\n';
 }
 
+// Печатает входящую, исходящую и суммарную степени.
 void showDegree(const Graph& graph, Input& input, Output& out) {
     const auto id = readId(input);
     expectEnd(input);
@@ -195,6 +215,7 @@ void showDegree(const Graph& graph, Input& input, Output& out) {
         << '\n';
 }
 
+// Читает пару ID и выбирает формат ответа по типу результата операции.
 template <auto Operation, class GraphRef = Graph>
 void arcCommand(GraphRef& graph, Input& input, Output& out) {
     const auto from = readId(input);
@@ -212,6 +233,7 @@ void arcCommand(GraphRef& graph, Input& input, Output& out) {
     }
 }
 
+// Распознаёт необязательный режим обратного обхода.
 bool readReverse(Input& input) {
     std::string option;
     if (!(input >> option)) {
@@ -224,6 +246,7 @@ bool readReverse(Input& input) {
     return true;
 }
 
+// При запросе разворачивает диапазон через стандартное представление reverse.
 void printWalk(Output& out, const std::string& name, auto range, bool reverse) {
     if (reverse) {
         printRange(out, name, std::views::reverse(range));
@@ -232,6 +255,7 @@ void printWalk(Output& out, const std::string& name, auto range, bool reverse) {
     }
 }
 
+// Выбирает один из четырёх обходов константного графа.
 void walkGraph(const Graph& graph, Input& input, Output& out) {
     const auto name = readToken(input, "walk type");
     if (name == "vertices") {
@@ -249,22 +273,26 @@ void walkGraph(const Graph& graph, Input& input, Output& out) {
     }
 }
 
+// Печатает граф его потоковым оператором.
 void showGraph(const Graph& graph, Input& input, Output& out) {
     expectEnd(input);
     out << graph;
 }
 
+// Показывает оба счётчика графа.
 void countGraph(const Graph& graph, Input& input, Output& out) {
     expectEnd(input);
     out << "Vertices: " << graph.vertexCount() << ", arcs: " << graph.edgeCount() << '\n';
 }
 
+// Очищает граф по команде пользователя.
 void clearGraph(Graph& graph, Input& input, Output& out) {
     expectEnd(input);
     graph.clear();
     out << "OK\n";
 }
 
+// Печатает синтаксис консольных команд.
 void showHelp(const Graph&, Input& input, Output& out) {
     expectEnd(input);
     out << helpText;
@@ -273,6 +301,7 @@ void showHelp(const Graph&, Input& input, Output& out) {
 using Command = std::function<void(Graph&, Input&, Output&)>;
 using Entry = std::pair<std::string_view, Command>;
 
+// Ищет имя команды в таблице обработчиков и передаёт аргументы.
 void execute(Graph& graph, const std::string& name, Input& input, Output& out) {
     static const Entry commands[] = {
         {"sort", sortNumbers},
@@ -300,6 +329,7 @@ void execute(Graph& graph, const std::string& name, Input& input, Output& out) {
     command->second(graph, input, out);
 }
 
+// Выполняет одну строку и сообщает, продолжать ли сеанс после команды.
 bool runLine(Graph& graph, const std::string& line, Output& out) {
     Input input(line);
     std::string name;
@@ -320,6 +350,7 @@ bool runLine(Graph& graph, const std::string& line, Output& out) {
 
 } // namespace
 
+// Читает строки до quit или конца ввода и хранит граф между командами.
 void runConsole(std::istream& input, std::ostream& output) {
     Graph graph;
     output << "Lab4: sorting and directed graphs. Type help for commands.\n";

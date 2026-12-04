@@ -2,8 +2,10 @@
 #include "SnapshotJson.hpp"
 #include "shop/common/Validation.hpp"
 
+// Снимок покупателей сохраняет карточки, адреса, корзины, избранное и лояльность.
 namespace shop {
 using namespace snapshot;
+// Восстанавливает карточки, адреса, корзины, избранное и лояльность.
 void SnapshotCodec::readCustomers(StoreState& state, const Json& data) {
     for (const auto& saved : array(data)) {
         Customer customer(string(saved.at("id")), contacts(saved.at("contacts")),
@@ -62,6 +64,7 @@ void SnapshotCodec::readCustomers(StoreState& state, const Json& data) {
         state.loyaltyAccounts_.at(id) = std::move(account);
     }
 }
+// Собирает данные покупателей и их связанные реестры в JSON.
 Json SnapshotCodec::writeCustomers(const StoreState& state) {
     Json result = Json::array();
     for (const auto& [id, customer] : state.customers_) {

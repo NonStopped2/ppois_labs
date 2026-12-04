@@ -4,7 +4,7 @@
 
 namespace lab4 {
 
-/// Run the sorting and graph menu with the given input and output streams.
+/// Запускает команды сортировки и графа с переданными потоками ввода и вывода.
 void runConsole(std::istream& input, std::ostream& output);
 
 } // namespace lab4

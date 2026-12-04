@@ -2,7 +2,9 @@
 #include "SnapshotJson.hpp"
 #include "shop/common/Validation.hpp"
 
+// История заказа воспроизводится при восстановлении; по ней проверяются статус и условия.
 namespace shop::snapshot {
+// Сохраняет условия заказа и последовательность событий.
 Json orderValue(const Order& item) {
     return {{"id", item.id()},
             {"customer_id", item.customerId()},
@@ -19,6 +21,7 @@ Json orderValue(const Order& item) {
             {"return_policy", value(item.returnPolicy())},
             {"deadline_extended", item.deadlineExtended()}};
 }
+// Воспроизводит историю заказа и сверяет итоговое состояние.
 Order order(const Json& data) {
     object(data);
     const auto history = vectorOf<OrderEvent>(data.at("history"), event);
@@ -83,6 +86,7 @@ Order order(const Json& data) {
             "Итоговое состояние заказа не совпадает с историей");
     return result;
 }
+// Восстанавливает часть истории заказа до завершения оплаты для сверки.
 Order paidPrefix(const Order& finalOrder) {
     auto data = orderValue(finalOrder);
     auto& history = data["history"];
@@ -100,6 +104,7 @@ Order paidPrefix(const Order& finalOrder) {
 
 namespace shop {
 using namespace snapshot;
+// Восстанавливает заказы из сохранённых условий и событий.
 OrderBook SnapshotCodec::readOrders(const Json& data) {
     object(data);
     OrderBook result;
@@ -111,6 +116,7 @@ OrderBook SnapshotCodec::readOrders(const Json& data) {
     result.revision_ = revision;
     return result;
 }
+// Восстанавливает документы комплектации и доставки по заказам.
 void SnapshotCodec::readFulfillments(StoreState& state, const Json& data) {
     for (const auto& saved : array(data)) {
         const auto order = state.orders_.order(string(saved.at("order_id")));

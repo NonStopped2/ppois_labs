@@ -2,7 +2,10 @@
 #include "shop/reporting/SalesReport.hpp"
 #include <algorithm>
 
+// Анализ покупателей использует историю получений и возвратов для повторных покупок и RFM.
+// Для отчёта по акциям заказы группируются по применённой скидке.
 namespace shop {
+// Считает долю покупателей с повторными покупками за период.
 std::optional<ExactRatio> SalesReport::repeatPurchaseRate(const ReportContext& context) const {
     report_detail::validatePeriod(period_, context);
     std::map<std::string, std::int64_t> purchases;
@@ -28,6 +31,7 @@ std::optional<ExactRatio> SalesReport::repeatPurchaseRate(const ReportContext& c
                                        [](const auto& pair) { return pair.second >= 2; });
     return ExactRatio{repeats, static_cast<std::int64_t>(purchases.size())};
 }
+// Оценивает покупателей по давности, частоте и сумме покупок.
 std::map<std::string, RfmSegment> SalesReport::rfmSegments(const ReportContext& context,
                                                            const RfmRules& rules) const {
     report_detail::validatePeriod(period_, context);

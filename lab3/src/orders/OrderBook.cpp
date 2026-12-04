@@ -5,7 +5,10 @@
 #include "shop/common/Validation.hpp"
 #include <algorithm>
 
+// OrderBook хранит заказы, находит их по ID и отбирает для запросов и очистки.
+// Переходы статусов проверяет сам Order; реестр сохраняет результат операции.
 namespace shop {
+// Сохраняет новый заказ с уникальным ID.
 void OrderBook::add(const Order& entry) {
     detail::check<DuplicateEntityException>(!orders_.contains(entry.id()), "Повторный заказ");
     auto candidate = orders_;
@@ -34,15 +37,19 @@ void OrderBook::replace(const Order& entry) {
     orders_.at(entry.id()).swap(candidate);
     revision_ = nextRevision;
 }
+// Ищет заказ по ID и возвращает доступ к сохранённой записи.
 std::shared_ptr<const Order> OrderBook::order(std::string_view id) const {
     return detail::get(orders_, id);
 }
+// Возвращает сохранённые заказы для чтения.
 const std::map<std::string, std::shared_ptr<const Order>>& OrderBook::orders() const noexcept {
     return orders_;
 }
+// Возвращает версию данных для обнаружения изменений.
 std::int64_t OrderBook::revision() const noexcept {
     return revision_;
 }
+// Отбирает заказы с истёкшим сроком оплаты для очистки.
 std::vector<std::string> OrderBook::findOverdueUnpaid(Timestamp now) const {
     detail::require(now >= 0, "Некорректное время поиска заказов");
     std::vector<std::string> result;
@@ -84,6 +91,7 @@ OrderBook::selectForPeriod(const TimeWindow& period) const {
     }
     return result;
 }
+// Сравнивает содержимое реестров заказов.
 bool OrderBook::operator==(const OrderBook& other) const {
     return revision_ == other.revision_ && customerOrderIndex_ == other.customerOrderIndex_ &&
            orders_.size() == other.orders_.size() &&
